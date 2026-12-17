@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sapi-defensa.local/schemas/observations-geojson.schema.json",
+  "title": "Observaciones vectoriales (GeoJSON RFC 7946, EPSG:4326) · formato ML-03",
+  "type": "object",
+  "required": ["type", "features"],
+  "properties": {
+    "type": { "const": "FeatureCollection" },
+    "name": { "type": "string" },
+    "crs": false,
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "properties", "geometry"],
+        "properties": {
+          "type": { "const": "Feature" },
+          "properties": {
+            "type": "object",
+            "required": ["id", "clase"],
+            "properties": {
+              "id": { "type": ["string", "number"] },
+              "clase": { "$ref": "snapshot.schema.json#/$defs/clase" }
+            }
+          },
+          "geometry": {
+            "type": "object",
+            "required": ["type", "coordinates"],
+            "properties": {
+              "type": { "enum": ["Point", "MultiPoint", "LineString", "Polygon", "MultiPolygon"] },
+              "coordinates": { "type": "array" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

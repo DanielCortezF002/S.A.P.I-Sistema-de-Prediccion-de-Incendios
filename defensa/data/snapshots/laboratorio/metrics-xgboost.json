@@ -1,0 +1,30 @@
+{
+ "id": "metricas-xgboost",
+ "titulo": "Métricas XGBoost (reports/metrics.json)",
+ "clase": "pendiente_validacion",
+ "fuente": {
+  "repo": "Proyecto SAPI (repo académico)",
+  "ruta": "reports/metrics.json",
+  "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957"
+ },
+ "sha256": "abebcdf42ff49258161a094552a79648209e7d2f1cd14af3187100ab10421f80",
+ "contrato": "xgboost-metrics@1.0.0",
+ "rotulo": "Sin corrida real: los valores son null en el origen (ver _nota literal).",
+ "campos_excluidos": [
+  {
+   "campo": "_valores_historicos_fabricados_no_usar",
+   "motivo": "valores fabricados (mock de tests) según el propio archivo; prohibido importarlos"
+  }
+ ],
+ "transformaciones": [],
+ "valor": {
+  "xgboost": {
+   "recall": null,
+   "auc_roc": null
+  },
+  "baseline": {
+   "recall": null
+  },
+  "_nota": "recall/auc_roc en null = sin corrida real de produccion todavia; no se reemplazan por un valor plausible (ver app/utils/metrics_loader.py). Los valores 0.71 (baseline)/0.78 (xgboost)/0.83 (auc_roc) citados en este archivo hasta 2026-09-01 son historicos: un mock de tests/test_pipeline.py copiado aqui en el commit 30c8a26 (20-jun-2026) -- nunca hubo una corrida real del pipeline detras. Hallazgo y correccion: commit c22c9a1 (2026-09-01). Exploratorio honesto disponible (n=12 incendios reales, 3 sin fuga de datos, Sprint 2): ver docs/matriz-riesgo.md, R-ETIQUETA-01."
+ }
+}

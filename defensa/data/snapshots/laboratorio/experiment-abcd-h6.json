@@ -1,0 +1,387 @@
+{
+ "id": "experimento-abcd-h6",
+ "titulo": "Experimento ABCD h6 · folds walk-forward (preliminar)",
+ "clase": "retrospectivo",
+ "fuente": {
+  "repo": "Proyecto SAPI (repo académico)",
+  "ruta": "reports/experiment_abcd_h6_results.json",
+  "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957"
+ },
+ "sha256": "4bbe4db0054c4c08c08c93cfc0253201475b2fab9562ec61ccd0acc8ae04f8cd",
+ "contrato": "experiment-abcd-h6@1.0.0",
+ "rotulo": "PRELIMINAR · exploratorio; no es evidencia de capacidad predictiva (ver AVISO literal).",
+ "campos_excluidos": [
+  {
+   "campo": "bloques_temporales",
+   "motivo": "no pedido por DEF-02 (pedido 3)"
+  },
+  {
+   "campo": "granularidad_bloque",
+   "motivo": "no pedido por DEF-02 (pedido 3)"
+  },
+  {
+   "campo": "event_support_thresholds",
+   "motivo": "no pedido por DEF-02 (pedido 3)"
+  },
+  {
+   "campo": "folds[].{train_start, train_end, test_start, test_end, n_positive_dates_test, largest_episode_fraction_test}",
+   "motivo": "no pedido por DEF-02 (pedido 3)"
+  },
+  {
+   "campo": "folds[].resultados.fila.*.{brier_score, precision@3, recall@3, n_forecast_times_con_positivo_evaluados@*}",
+   "motivo": "no pedido por DEF-02 (pedido 3)"
+  }
+ ],
+ "transformaciones": [],
+ "valor": {
+  "AVISO": "PRELIMINAR — NO presentar como resultado científico. Distingue explícitamente tres tipos de resultado: (1) TÉCNICO (el código corre, causalidad verificada — ver suite de tests, no este archivo); (2) EXPLORATORIO (los números de este archivo: PR-AUC, ROC-AUC, hit@K); (3) EVIDENCIA DE CAPACIDAD PREDICTIVA — esto NO se puede leer directamente de (2); requiere el criterio de éxito acordado (≥2 particiones con mejora consistente, soporte ADEQUATE), que hoy ningún fold cumple. 'event_id' es una construcción del algoritmo de clustering, NO un incendio confirmado en terreno.",
+  "horizon_hours": 6,
+  "folds": [
+   {
+    "fold": 1,
+    "test_bloque": "2022",
+    "train_bloques": [
+     "2021"
+    ],
+    "n_train": 24549,
+    "n_test": 71871,
+    "n_positivos_train_filas": 1,
+    "n_positivos_test_filas": 24,
+    "resultados": {
+     "fila": {
+      "modelo_A": {
+       "error": "train con 1 ejemplo(s) de la clase minoritaria, insuficiente para entrenar"
+      },
+      "modelo_B": {
+       "error": "train con 1 ejemplo(s) de la clase minoritaria, insuficiente para entrenar"
+      },
+      "modelo_C": {
+       "error": "train con 1 ejemplo(s) de la clase minoritaria, insuficiente para entrenar"
+      },
+      "modelo_D": {
+       "error": "train con 1 ejemplo(s) de la clase minoritaria, insuficiente para entrenar"
+      },
+      "baseline_azar": {
+       "pr_auc": 0.00047825955091320414,
+       "roc_auc": 0.5826582877503584,
+       "recall@5": 0.18421052631578946,
+       "precision@5": 0.042105263157894736,
+       "n_test": 71871,
+       "n_positivos_test_filas": 24
+      },
+      "baseline_prevalencia": {
+       "pr_auc": 0.00033393162749926954,
+       "roc_auc": 0.5,
+       "recall@5": 0.13157894736842105,
+       "precision@5": 0.03157894736842106,
+       "n_test": 71871,
+       "n_positivos_test_filas": 24
+      },
+      "baseline_historial_crudo_sin_entrenar": {
+       "pr_auc": 0.0005240411733188325,
+       "roc_auc": 0.5932519799017356,
+       "recall@5": 0.2631578947368421,
+       "precision@5": 0.05263157894736842,
+       "n_test": 71871,
+       "n_positivos_test_filas": 24
+      }
+     }
+    }
+   },
+   {
+    "fold": 2,
+    "test_bloque": "2023",
+    "train_bloques": [
+     "2021",
+     "2022"
+    ],
+    "n_train": 96420,
+    "n_test": 72981,
+    "n_positivos_train_filas": 25,
+    "n_positivos_test_filas": 19,
+    "resultados": {
+     "fila": {
+      "modelo_A": {
+       "pr_auc": 0.0029891976059283815,
+       "roc_auc": 0.4357509821262402,
+       "recall@5": 0.03571428571428571,
+       "precision@5": 0.014285714285714287,
+       "n_test": 72981,
+       "n_positivos_test_filas": 19
+      },
+      "modelo_B": {
+       "pr_auc": 0.0008828155477097672,
+       "roc_auc": 0.7478445881706267,
+       "recall@5": 0.10714285714285714,
+       "precision@5": 0.028571428571428574,
+       "n_test": 72981,
+       "n_positivos_test_filas": 19
+      },
+      "modelo_C": {
+       "pr_auc": 0.0007441397222113373,
+       "roc_auc": 0.7006870194867119,
+       "recall@5": 0.14285714285714285,
+       "precision@5": 0.042857142857142864,
+       "n_test": 72981,
+       "n_positivos_test_filas": 19
+      },
+      "modelo_D": {
+       "pr_auc": 0.0008561319756338858,
+       "roc_auc": 0.6230878654930685,
+       "recall@5": 0.07142857142857142,
+       "precision@5": 0.014285714285714287,
+       "n_test": 72981,
+       "n_positivos_test_filas": 19
+      },
+      "baseline_azar": {
+       "pr_auc": 0.00020887181555559632,
+       "roc_auc": 0.39621057248257563,
+       "recall@5": 0,
+       "precision@5": 0,
+       "n_test": 72981,
+       "n_positivos_test_filas": 19
+      },
+      "baseline_prevalencia": {
+       "pr_auc": 0.0002603417327797646,
+       "roc_auc": 0.5,
+       "recall@5": 0.07142857142857142,
+       "precision@5": 0.014285714285714287,
+       "n_test": 72981,
+       "n_positivos_test_filas": 19
+      },
+      "baseline_historial_crudo_sin_entrenar": {
+       "pr_auc": 0.00032546827311893365,
+       "roc_auc": 0.5771569627448463,
+       "recall@5": 0.10714285714285714,
+       "precision@5": 0.028571428571428574,
+       "n_test": 72981,
+       "n_positivos_test_filas": 19
+      }
+     }
+    }
+   },
+   {
+    "fold": 3,
+    "test_bloque": "2024",
+    "train_bloques": [
+     "2021",
+     "2022",
+     "2023"
+    ],
+    "n_train": 169401,
+    "n_test": 73149,
+    "n_positivos_train_filas": 44,
+    "n_positivos_test_filas": 46,
+    "resultados": {
+     "fila": {
+      "modelo_A": {
+       "pr_auc": 0.03125376936174585,
+       "roc_auc": 0.7040584190620858,
+       "recall@5": 0.2427849927849928,
+       "precision@5": 0.1142857142857143,
+       "n_test": 73149,
+       "n_positivos_test_filas": 46
+      },
+      "modelo_B": {
+       "pr_auc": 0.0021980347056925415,
+       "roc_auc": 0.8068483182454298,
+       "recall@5": 0.1955266955266955,
+       "precision@5": 0.07619047619047618,
+       "n_test": 73149,
+       "n_positivos_test_filas": 46
+      },
+      "modelo_C": {
+       "pr_auc": 0.02479616443201405,
+       "roc_auc": 0.8537947351235808,
+       "recall@5": 0.16305916305916304,
+       "precision@5": 0.047619047619047616,
+       "n_test": 73149,
+       "n_positivos_test_filas": 46
+      },
+      "modelo_D": {
+       "pr_auc": 0.010692228032479597,
+       "roc_auc": 0.851162951142789,
+       "recall@5": 0.16305916305916304,
+       "precision@5": 0.047619047619047616,
+       "n_test": 73149,
+       "n_positivos_test_filas": 46
+      },
+      "baseline_azar": {
+       "pr_auc": 0.0008736713257153127,
+       "roc_auc": 0.47420643535119295,
+       "recall@5": 0.0836940836940837,
+       "precision@5": 0.047619047619047616,
+       "n_test": 73149,
+       "n_positivos_test_filas": 46
+      },
+      "baseline_prevalencia": {
+       "pr_auc": 0.0006288534361371995,
+       "roc_auc": 0.5,
+       "recall@5": 0.06421356421356422,
+       "precision@5": 0.047619047619047616,
+       "n_test": 73149,
+       "n_positivos_test_filas": 46
+      },
+      "baseline_historial_crudo_sin_entrenar": {
+       "pr_auc": 0.0006191538420895722,
+       "roc_auc": 0.4925869930990758,
+       "recall@5": 0.17532467532467533,
+       "precision@5": 0.05714285714285714,
+       "n_test": 73149,
+       "n_positivos_test_filas": 46
+      }
+     }
+    }
+   },
+   {
+    "fold": 4,
+    "test_bloque": "2025",
+    "train_bloques": [
+     "2021",
+     "2022",
+     "2023",
+     "2024"
+    ],
+    "n_train": 242550,
+    "n_test": 72143,
+    "n_positivos_train_filas": 90,
+    "n_positivos_test_filas": 7,
+    "resultados": {
+     "fila": {
+      "modelo_A": {
+       "pr_auc": 0.00025022297770903795,
+       "roc_auc": 0.616757632408625,
+       "recall@5": 0.3333333333333333,
+       "precision@5": 0.10000000000000002,
+       "n_test": 72143,
+       "n_positivos_test_filas": 7
+      },
+      "modelo_B": {
+       "pr_auc": 0.00039416745975623315,
+       "roc_auc": 0.672333211869643,
+       "recall@5": 0.3333333333333333,
+       "precision@5": 0.06666666666666667,
+       "n_test": 72143,
+       "n_positivos_test_filas": 7
+      },
+      "modelo_C": {
+       "pr_auc": 0.0006909869330601779,
+       "roc_auc": 0.6175953357942934,
+       "recall@5": 0.08333333333333333,
+       "precision@5": 0.03333333333333333,
+       "n_test": 72143,
+       "n_positivos_test_filas": 7
+      },
+      "modelo_D": {
+       "pr_auc": 0.0009183479102241013,
+       "roc_auc": 0.6430621128344872,
+       "recall@5": 0.5,
+       "precision@5": 0.13333333333333333,
+       "n_test": 72143,
+       "n_positivos_test_filas": 7
+      },
+      "baseline_azar": {
+       "pr_auc": 0.00009660529360437573,
+       "roc_auc": 0.4599070802769373,
+       "recall@5": 0,
+       "precision@5": 0,
+       "n_test": 72143,
+       "n_positivos_test_filas": 7
+      },
+      "baseline_prevalencia": {
+       "pr_auc": 0.00009702951083265182,
+       "roc_auc": 0.5,
+       "recall@5": 0.16666666666666666,
+       "precision@5": 0.03333333333333333,
+       "n_test": 72143,
+       "n_positivos_test_filas": 7
+      },
+      "baseline_historial_crudo_sin_entrenar": {
+       "pr_auc": 0.0005009179158045117,
+       "roc_auc": 0.776599557977788,
+       "recall@5": 0.3333333333333333,
+       "precision@5": 0.10000000000000002,
+       "n_test": 72143,
+       "n_positivos_test_filas": 7
+      }
+     }
+    }
+   },
+   {
+    "fold": 5,
+    "test_bloque": "2026",
+    "train_bloques": [
+     "2021",
+     "2022",
+     "2023",
+     "2024",
+     "2025"
+    ],
+    "n_train": 314693,
+    "n_test": 48190,
+    "n_positivos_train_filas": 97,
+    "n_positivos_test_filas": 10,
+    "resultados": {
+     "fila": {
+      "modelo_A": {
+       "pr_auc": 0.0012708189023845288,
+       "roc_auc": 0.581994603569946,
+       "recall@5": 0.125,
+       "precision@5": 0.025,
+       "n_test": 48190,
+       "n_positivos_test_filas": 10
+      },
+      "modelo_B": {
+       "pr_auc": 0.0010050382179790627,
+       "roc_auc": 0.7619198837691987,
+       "recall@5": 0.25,
+       "precision@5": 0.05,
+       "n_test": 48190,
+       "n_positivos_test_filas": 10
+      },
+      "modelo_C": {
+       "pr_auc": 0.0012898525614151017,
+       "roc_auc": 0.8453642590286427,
+       "recall@5": 0.1875,
+       "precision@5": 0.05,
+       "n_test": 48190,
+       "n_positivos_test_filas": 10
+      },
+      "modelo_D": {
+       "pr_auc": 0.0010260189942317172,
+       "roc_auc": 0.8135927770859278,
+       "recall@5": 0.125,
+       "precision@5": 0.05,
+       "n_test": 48190,
+       "n_positivos_test_filas": 10
+      },
+      "baseline_azar": {
+       "pr_auc": 0.0002196018766009142,
+       "roc_auc": 0.47561851390618515,
+       "recall@5": 0,
+       "precision@5": 0,
+       "n_test": 48190,
+       "n_positivos_test_filas": 10
+      },
+      "baseline_prevalencia": {
+       "pr_auc": 0.00020751193193608634,
+       "roc_auc": 0.5,
+       "recall@5": 0,
+       "precision@5": 0,
+       "n_test": 48190,
+       "n_positivos_test_filas": 10
+      },
+      "baseline_historial_crudo_sin_entrenar": {
+       "pr_auc": 0.0005885959639784934,
+       "roc_auc": 0.623068700705687,
+       "recall@5": 0.25,
+       "precision@5": 0.07500000000000001,
+       "n_test": 48190,
+       "n_positivos_test_filas": 10
+      }
+     }
+    }
+   }
+  ]
+ }
+}

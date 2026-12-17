@@ -1,0 +1,201 @@
+{
+ "version": "1.0.0",
+ "facts": [
+  {
+   "id": "F-DMC-TZ-UTC",
+   "enunciado": "El campo momento del archivo DMC de 330007 está en UTC: el encabezado del producto declara \"timezone\": \"UTC\" y el pipeline lo lee con utc=True.",
+   "valor": "UTC",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "artifacts/hito1/reproducibility/dmc/dmc_meteo_2026-09-01.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957",
+    "ancla": "330007.timezone"
+   },
+   "snapshot": "estacion-330007-t",
+   "estado": "VERIFICADO",
+   "nota": "Corroborado por src/procesamiento/regional_meteo.py:109 (pd.to_datetime(..., utc=True))."
+  },
+  {
+   "id": "F-T-ESTACION",
+   "enunciado": "Registro de 330007 elegido para T: momento 2026-09-01 00:00:00 UTC, el último con momento ≤ T (sin mirar hacia adelante).",
+   "valor": "2026-09-01T00:00:00Z",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "artifacts/hito1/reproducibility/dmc/dmc_meteo_2026-09-01.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957",
+    "ancla": "330007.datosEstaciones.datos[90]"
+   },
+   "snapshot": "estacion-330007-t",
+   "estado": "PENDIENTE",
+   "nota": "Decisión provisional de Release; pendiente de confirmación de Dirección."
+  },
+  {
+   "id": "F-GRID-50",
+   "enunciado": "La grilla SAPI Risk tiene 10 columnas × 5 filas = 50 celdas (VP-001…VP-050).",
+   "valor": 50,
+   "unidad": "celdas",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "src/geo/grid.py",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957",
+    "ancla": "COLS = 10, ROWS = 5"
+   },
+   "snapshot": "sapi-risk-cells",
+   "estado": "VERIFICADO"
+  },
+  {
+   "id": "F-CELL-SIZE",
+   "enunciado": "Cada celda mide ≈ 3,8 × 3,9 km (≈ 14,9 km²) en el centro de la grilla.",
+   "valor": "≈ 3,8 × 3,9 km (≈ 14,9 km²)",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "src/geo/grid.py",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957",
+    "ancla": "STEP_LON = 0.0411, STEP_LAT = 0.035"
+   },
+   "snapshot": "sapi-risk-cells",
+   "estado": "VERIFICADO",
+   "nota": "Calculado por geo-core.cellSize (prueba C8) y por DEF-02 (verify_grid_contract.txt, G5)."
+  },
+  {
+   "id": "F-MODEL-D-TYPE",
+   "enunciado": "El Modelo D es un HistGradientBoostingClassifier.",
+   "valor": "HistGradientBoostingClassifier",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "models/prototype_model_d_metadata.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957",
+    "ancla": "model_type"
+   },
+   "snapshot": "modelo-d-metadata",
+   "estado": "VERIFICADO"
+  },
+  {
+   "id": "F-MODEL-D-STATUS",
+   "enunciado": "El Modelo D está marcado PROTOTYPE / EXPLORATORY: su score es un ranking relativo, no una probabilidad calibrada.",
+   "valor": "PROTOTYPE / EXPLORATORY",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "models/prototype_model_d_metadata.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957",
+    "ancla": "status, aviso"
+   },
+   "snapshot": "modelo-d-metadata",
+   "estado": "VERIFICADO"
+  },
+  {
+   "id": "F-C3-FIRMS-COUNT",
+   "enunciado": "El conteo FIRMS por celda del 2024-02-03 en la app coincide con assign_cell del pipeline (C3).",
+   "fuente": {
+    "repo": "SAPI-COORDINACION/OUTBOX",
+    "ruta": "DEF-02-GEO-CONTRATO.md",
+    "sha_origen": "no-versionado",
+    "ancla": "§2 C3"
+   },
+   "estado": "PENDIENTE",
+   "nota": "Pendiente: falta el snapshot FIRMS 2024-02-02..05 en data/snapshots/."
+  },
+  {
+   "id": "F-T-RANKING",
+   "enunciado": "Instante T propuesto por Release: forecast_time = weather_timestamp = 2026-09-01T00:00:00Z del ranking ranking-response-01.json.",
+   "valor": "2026-09-01T00:00:00Z",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "artifacts/oc-e2e-20261024/ranking-response-01.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957",
+    "ancla": "forecast_time, weather_timestamp"
+   },
+   "snapshot": "modelo-d-ranking-t",
+   "estado": "PENDIENTE",
+   "nota": "Decisión provisional de Release; pendiente de confirmación de Dirección (decision_t del snapshot)."
+  },
+  {
+   "id": "F-RANKING-UNA-ESTACION",
+   "enunciado": "El ranking del instante T declara una sola estación meteorológica: 330007 (Rodelillo).",
+   "valor": "330007",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "artifacts/oc-e2e-20261024/ranking-response-01.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957",
+    "ancla": "station_id, station_name"
+   },
+   "snapshot": "modelo-d-ranking-t",
+   "estado": "VERIFICADO"
+  }
+ ],
+ "claims": [
+  {
+   "id": "C-T-ESTACION",
+   "texto": "La lectura de la estación 330007 mostrada para T es la de 2026-09-01 00:00 UTC, el último registro anterior o igual a T.",
+   "facts": [
+    "F-T-ESTACION",
+    "F-DMC-TZ-UTC"
+   ],
+   "estado": "PENDIENTE",
+   "uso": [
+    "dashboard"
+   ]
+  },
+  {
+   "id": "C-GRID",
+   "texto": "El análisis se hace sobre una grilla de 50 celdas de ≈ 14,9 km² cada una.",
+   "facts": [
+    "F-GRID-50",
+    "F-CELL-SIZE"
+   ],
+   "estado": "VERIFICADO",
+   "uso": [
+    "presentacion",
+    "dashboard"
+   ]
+  },
+  {
+   "id": "C-MODEL-D",
+   "texto": "El Modelo D es un prototipo exploratorio: entrega un ranking relativo, no una probabilidad calibrada.",
+   "facts": [
+    "F-MODEL-D-TYPE",
+    "F-MODEL-D-STATUS"
+   ],
+   "estado": "VERIFICADO",
+   "uso": [
+    "presentacion",
+    "dashboard",
+    "laboratorio"
+   ]
+  },
+  {
+   "id": "C-FIRMS-C3",
+   "texto": "El dashboard cuenta las detecciones con la misma regla que el pipeline.",
+   "facts": [
+    "F-C3-FIRMS-COUNT"
+   ],
+   "estado": "PENDIENTE",
+   "uso": [
+    "dashboard"
+   ]
+  },
+  {
+   "id": "C-T-RANKING",
+   "texto": "El instante T del dashboard es 2026-09-01 00:00 UTC (ranking-response-01.json).",
+   "facts": [
+    "F-T-RANKING"
+   ],
+   "estado": "PENDIENTE",
+   "uso": [
+    "dashboard"
+   ]
+  },
+  {
+   "id": "C-METEO-UNA-ESTACION",
+   "texto": "La meteorología del ranking del instante T proviene de una sola estación regional (330007, Rodelillo); no es meteorología por celda.",
+   "facts": [
+    "F-RANKING-UNA-ESTACION"
+   ],
+   "estado": "VERIFICADO",
+   "uso": [
+    "dashboard",
+    "presentacion"
+   ]
+  }
+ ]
+}

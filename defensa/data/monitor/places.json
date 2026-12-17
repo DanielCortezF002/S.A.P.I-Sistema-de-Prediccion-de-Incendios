@@ -1,0 +1,167 @@
+[
+ {
+  "name": "Montemar",
+  "lon": -71.53415,
+  "lat": -32.94122
+ },
+ {
+  "name": "Rodelillo",
+  "lon": -71.57637,
+  "lat": -33.05771
+ },
+ {
+  "name": "Playa Ancha",
+  "lon": -71.63787,
+  "lat": -33.02845
+ },
+ {
+  "name": "La Victoria",
+  "lon": -71.42421,
+  "lat": -32.92773
+ },
+ {
+  "name": "Recreo",
+  "lon": -71.57568,
+  "lat": -33.03028
+ },
+ {
+  "name": "Concón",
+  "lon": -71.51596,
+  "lat": -32.922
+ },
+ {
+  "name": "Reñaca",
+  "lon": -71.54371,
+  "lat": -32.97153
+ },
+ {
+  "name": "Villa Alemana",
+  "lon": -71.37255,
+  "lat": -33.04419
+ },
+ {
+  "name": "Quilpué",
+  "lon": -71.44153,
+  "lat": -33.04981
+ },
+ {
+  "name": "San Pedro",
+  "lon": -71.27646,
+  "lat": -32.93851
+ },
+ {
+  "name": "Peñablanca",
+  "lon": -71.35811,
+  "lat": -33.04535
+ },
+ {
+  "name": "Laguna Verde",
+  "lon": -71.66756,
+  "lat": -33.10456
+ },
+ {
+  "name": "Quebrada Alvarado",
+  "lon": -71.10832,
+  "lat": -33.05353
+ },
+ {
+  "name": "Granizo",
+  "lon": -71.1422,
+  "lat": -32.98787
+ },
+ {
+  "name": "Placilla de Peñuelas",
+  "lon": -71.56798,
+  "lat": -33.11489
+ },
+ {
+  "name": "Limache Viejo",
+  "lon": -71.26004,
+  "lat": -33.00728
+ },
+ {
+  "name": "Gómez Carreño",
+  "lon": -71.52244,
+  "lat": -32.99213
+ },
+ {
+  "name": "Forestal",
+  "lon": -71.54282,
+  "lat": -33.03857
+ },
+ {
+  "name": "Santa Julia",
+  "lon": -71.50066,
+  "lat": -33.00577
+ },
+ {
+  "name": "El Belloto",
+  "lon": -71.40816,
+  "lat": -33.04756
+ },
+ {
+  "name": "Curauma",
+  "lon": -71.56966,
+  "lat": -33.12742
+ },
+ {
+  "name": "Valparaíso",
+  "lon": -71.61967,
+  "lat": -33.04585
+ },
+ {
+  "name": "Olmué",
+  "lon": -71.18621,
+  "lat": -32.99562
+ },
+ {
+  "name": "San Roque",
+  "lon": -71.58613,
+  "lat": -33.06309
+ },
+ {
+  "name": "Limache",
+  "lon": -71.26573,
+  "lat": -33.00187
+ },
+ {
+  "name": "Viña del Mar",
+  "lon": -71.55176,
+  "lat": -33.02445
+ },
+ {
+  "name": "San Francisco de Limache",
+  "lon": -71.27381,
+  "lat": -32.98617
+ },
+ {
+  "name": "Miraflores",
+  "lon": -71.52018,
+  "lat": -33.02628
+ },
+ {
+  "name": "Reñaca Alto",
+  "lon": -71.48837,
+  "lat": -32.9968
+ },
+ {
+  "name": "Tabolango",
+  "lon": -71.36843,
+  "lat": -32.92854
+ },
+ {
+  "name": "Nueva Aurora",
+  "lon": -71.56522,
+  "lat": -33.04549
+ },
+ {
+  "name": "Almendral",
+  "lon": -71.61294,
+  "lat": -33.04687
+ },
+ {
+  "name": "Placeres",
+  "lon": -71.57841,
+  "lat": -33.04716
+ }
+]

@@ -1,0 +1,11 @@
+# Bytes estables en todas las plataformas: los sha256 de data/, evidence/ y
+# tests/fixtures/ se calculan sobre LF. No convertir a CRLF en Windows.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.pkl binary
+# Copias byte a byte de insumos externos: nunca normalizar (sha256 registrado).
+evidence/** -text
+tests/fixtures/** -text
+tools/monitor/*.cmd text eol=crlf

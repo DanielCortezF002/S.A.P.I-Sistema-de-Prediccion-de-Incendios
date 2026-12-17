@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sapi-defensa.local/schemas/evidence.schema.json",
+  "title": "Entrada de evidencia (archivo copiado a evidence/)",
+  "type": "object",
+  "required": ["id", "titulo", "ruta", "sha256", "bytes", "tipo", "clase", "fuente"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+    "titulo": { "type": "string", "minLength": 1 },
+    "ruta": { "description": "Ruta relativa a la raíz de este repo, bajo evidence/", "type": "string", "pattern": "^evidence/" },
+    "sha256": { "$ref": "snapshot.schema.json#/$defs/sha256" },
+    "bytes": { "type": "integer", "minimum": 0 },
+    "tipo": { "type": "string", "enum": ["json", "geojson", "csv", "python", "texto", "pdf", "imagen", "otro"] },
+    "clase": { "$ref": "snapshot.schema.json#/$defs/clase" },
+    "fuente": { "$ref": "snapshot.schema.json#/$defs/fuente" },
+    "rotulo": { "type": "string", "minLength": 1 },
+    "nota": { "type": "string" }
+  }
+}

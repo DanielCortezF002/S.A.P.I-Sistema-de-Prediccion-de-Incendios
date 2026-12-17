@@ -1,0 +1,100 @@
+{
+ "id": "estacion-330007-t",
+ "titulo": "Estación DMC 330007 (Rodelillo) en el instante T",
+ "clase": "real",
+ "fuente": {
+  "repo": "Proyecto SAPI (repo académico)",
+  "ruta": "artifacts/hito1/reproducibility/dmc/dmc_meteo_2026-09-01.json",
+  "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957"
+ },
+ "sha256": "69439eb14bdf6f8982ad1acdeeacb43a25e97eaba630c0b5dbe52613b5a207fd",
+ "contrato": "station-t@1.0.0",
+ "rotulo": "Meteorología regional de una sola estación; no es un valor por celda.",
+ "nota": "Se importa 1 de 690 registros de 330007 y solo los campos pedidos. Las claves 330004 y 330005 del archivo traen \"error\" y no se importan.",
+ "campos_excluidos": [
+  {
+   "campo": "330004, 330005",
+   "motivo": "el archivo trae {\"error\": \"Información no disponible\"}"
+  },
+  {
+   "campo": "330007.datosEstaciones.datos[] (resto de registros)",
+   "motivo": "solo se importa el registro del instante T"
+  },
+  {
+   "campo": "otras variables del registro (presión, punto de rocío, ráfagas, etc.)",
+   "motivo": "no pedidas por DEF-02 (pedido 2)"
+  }
+ ],
+ "transformaciones": [
+  {
+   "campo": "estacion.latitud",
+   "tipo": "texto → número",
+   "original": "-33.06528",
+   "resultado": -33.06528
+  },
+  {
+   "campo": "estacion.longitud",
+   "tipo": "texto → número",
+   "original": "-71.55639",
+   "resultado": -71.55639
+  },
+  {
+   "campo": "datos.temperatura",
+   "tipo": "texto con unidad → número",
+   "original": "13.5 °C",
+   "resultado": 13.5
+  },
+  {
+   "campo": "datos.humedadRelativa",
+   "tipo": "texto con unidad → número",
+   "original": "65 %",
+   "resultado": 65
+  },
+  {
+   "campo": "datos.fuerzaDelViento",
+   "tipo": "texto con unidad → número",
+   "original": "0.0 kt",
+   "resultado": 0
+  },
+  {
+   "campo": "datos.direccionDelViento",
+   "tipo": "texto con unidad → número",
+   "original": "98 °",
+   "resultado": 98
+  },
+  {
+   "campo": "datos.momento",
+   "tipo": "hora sin zona (declarada UTC) → ISO 8601 UTC",
+   "original": "2026-09-01 00:00:00",
+   "resultado": "2026-09-01T00:00:00Z"
+  }
+ ],
+ "decision_t": {
+  "decision": "Registro de 330007 con momento 2026-09-01 00:00:00 (UTC): el último con momento ≤ T = 2026-09-01T00:00:00Z.",
+  "instante_t": "2026-09-01T00:00:00Z",
+  "criterio": "Último registro con momento ≤ T, sin mirar hacia adelante (regla de regional_meteo.py). Decisión provisional de Release.",
+  "zona_horaria": "UTC",
+  "registro_origen": "datos[90] momento \"2026-09-01 00:00:00\"",
+  "estado": "PENDIENTE_CONFIRMACION_DIRECCION",
+  "evidencia": [
+   "artifacts/hito1/reproducibility/dmc/dmc_meteo_2026-09-01.json, clave 330007: \"timezone\": \"UTC\", \"fechaCreacion\": \"01-09-2026 02:00\" (encabezado del producto DMC)",
+   "src/procesamiento/regional_meteo.py:109 (repo académico @9e70867): combined[\"momento\"] = pd.to_datetime(combined[\"momento\"], utc=True), es decir, el pipeline trata `momento` como UTC",
+   "src/procesamiento/regional_meteo.py:176: window = series[(series[\"momento\"] <= target) & ...], sin mirar hacia adelante (misma regla usada aquí)",
+   "Coherencia física (secundaria): la temperatura máxima del archivo (20.0 °C) está en 2026-08-31 18:27 UTC = 14:27 hora de Chile (UTC−4)"
+  ],
+  "claim": "C-T-ESTACION"
+ },
+ "valor": {
+  "station_id": "330007",
+  "station_name": "Rodelillo, Ad.",
+  "lon": -71.55639,
+  "lat": -33.06528,
+  "altura_m": 335,
+  "momento_utc": "2026-09-01T00:00:00Z",
+  "temperatura_c": 13.5,
+  "humedad_relativa_pct": 65,
+  "viento_valor": 0,
+  "viento_unidad": "kt",
+  "direccion_viento_deg": 98
+ }
+}
