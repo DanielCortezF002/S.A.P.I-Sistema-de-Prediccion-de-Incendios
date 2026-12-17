@@ -1,0 +1,51 @@
+repo HEAD            = fd371cc3d5e04c226331b449863504748c588868
+src/geo/grid.py sha256 = 2546361756d4506bd648419adc50bb6a249deeb076781af63ead6010dd07cb0a
+FIRMS snapshot sha256  = a9a85db4431b3e54f936b724e4de5a7fbb0cc19f5721f5e1a344a192bf9bb271 (OK)
+constantes leídas con ast: {'BASE_LON': -71.58, 'BASE_LAT': -33.14, 'COLS': 10, 'ROWS': 5, 'STEP_LON': 0.0411, 'STEP_LAT': 0.035}
+
+G1 all_cells() == geometría reconstruida desde constantes (±6e-06°): True
+G2 cell_center() == esquina SO del polígono en 50/50; desfase respecto al centroide lat={-0.0175} lon={-0.02055}
+   desfase en metros ≈ 1917 m E-O, 1945 m N-S
+G3 assign_cell(centroide)==VP-i: 50/50 · assign_cell(cell_center)==VP-i: 1/50
+G4 bordes compartidos: 85; distintos de 0 tras redondeo: 0 (valores: [0.0])
+G5 grid_bounds()=(-71.58, -71.2101, -33.14, -33.0)
+   unión polígonos =(-71.58, -71.169, -33.14, -32.965) · fracción cubierta por contains(): 72.0%
+   celda ≈ 3835 m × 3890 m = 14.92 km² (no '4 km²' como rotula app.py:387)
+
+G6 evento 2024-02-02..05: 498 detecciones en el snapshot; 1 caen exactamente en un borde compartido
+G7 dentro según assign_cell: 301 · según contains(): 297 · según caja de cell_firms.py: 358
+   assign_cell ≠ cell_firms.py en 224 de 300 detecciones asignadas por ambas
+   assign_cell == caja centrada en el centroide real en 497/498 (la corrección propuesta)
+   2024-02-03: 23 celdas con conteo distinto (pipeline vs dashboard):
+     VP-001: pipeline=  0 dashboard=  5
+     VP-002: pipeline= 32 dashboard=  5
+     VP-003: pipeline= 25 dashboard= 33
+     VP-004: pipeline=  0 dashboard=  4
+     VP-011: pipeline=  0 dashboard=  3
+     VP-012: pipeline= 34 dashboard=  0
+     VP-013: pipeline= 24 dashboard= 56
+     VP-014: pipeline= 22 dashboard= 19
+     VP-017: pipeline=  2 dashboard=  1
+     VP-018: pipeline=  0 dashboard=  1
+     VP-022: pipeline= 41 dashboard= 16
+     VP-024: pipeline=  3 dashboard= 34
+     VP-027: pipeline=  3 dashboard=  1
+     VP-028: pipeline=  0 dashboard=  2
+     VP-032: pipeline= 10 dashboard=  9
+     VP-033: pipeline= 32 dashboard= 45
+     VP-034: pipeline=  0 dashboard=  4
+     VP-037: pipeline= 17 dashboard=  6
+     VP-038: pipeline=  0 dashboard=  3
+     VP-043: pipeline=  3 dashboard=  8
+     VP-044: pipeline=  0 dashboard= 13
+     VP-047: pipeline=  0 dashboard=  4
+     VP-048: pipeline=  0 dashboard=  4
+
+G8 asset incendio_2024-02-03.csv (348): cobertura contains()=74.7%, polígonos=75.6%
+   discrepancia centroide: 2024-02-03 (-33.105, -71.49677) assign_cell=VP-003 caja_centroide=VP-013 polígonos que lo contienen=['VP-003', 'VP-013']
+
+G9 estaciones en el catálogo: 3; celdas cuya estación más cercana cambia al usar el centroide: 7 ['VP-003:330007->330004', 'VP-005:330004->330005', 'VP-013:330007->330004', 'VP-015:330004->330005', 'VP-025:330004->330005', 'VP-035:330004->330005', 'VP-042:330007->330004']
+   |Δ distancia| a la estación más cercana: máx 2.70 km, media 1.60 km
+   con centroide, celdas cuya estación más cercana es 330007: 9/50 (las 41 restantes quedarían 'geográficamente incorrectas' si toda la meteo es de 330007)
+
+Contrato escrito: sapi_risk_cells_v1.json (b94792829825a12b…), sapi_risk_cells_v1.geojson (ed8f4f5173116758…)

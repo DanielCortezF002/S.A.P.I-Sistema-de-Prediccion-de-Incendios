@@ -1,0 +1,26 @@
+{
+  "procedimiento": "RGB, Lanczos, lado mayor 1400 px, JPEG calidad 82 optimize",
+  "pillow": "13.0.0",
+  "imagenes": [
+    {
+      "id": "IMG01",
+      "original": "imagenes/nasa_eo_chile_wildfires_20240203_lrg.jpg",
+      "original_sha256": "d6d29be1bd020082ea4d0daa70773a3d34bd62a4bd921adc8eb9f0faba0988cc",
+      "salida": "public/impacto/img01-modis-20240203.jpg",
+      "sha256": "f76ad6d00bc3abbc78a2c304c9b3fc46599646b425659ea64abd4203c788426d",
+      "ancho": 1400,
+      "alto": 933,
+      "bytes": 125363
+    },
+    {
+      "id": "IMG02",
+      "original": "imagenes/markuse_burn_scars_vina_20240207.jpg",
+      "original_sha256": "baff9326f975da9b600080cb1ddd0c7a6fa2d436367f3b17321e30b86c75befb",
+      "salida": "public/impacto/img02-sentinel2-swir-20240207.jpg",
+      "sha256": "18f2400dc9038f740eaa4279cba14e14b61ad976851f185cda008adedd10bf93",
+      "ancho": 1400,
+      "alto": 755,
+      "bytes": 375395
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sapi-defensa.local/schemas/sapi-risk-cells.schema.json",
+  "title": "Contrato sapi-risk-cells v1.0.0 (DEF-02 §3): las 50 celdas de SAPI Risk",
+  "type": "object",
+  "required": ["contract", "version", "source", "crs", "indexing", "assignment_rule", "marker_rule", "cells"],
+  "properties": {
+    "contract": { "const": "sapi-risk-cells" },
+    "version": { "type": "string", "pattern": "^1\\.0\\.0(-draft)?$" },
+    "status": { "type": "string" },
+    "source": {
+      "type": "object",
+      "required": ["repo_head", "file", "sha256", "constants"],
+      "properties": {
+        "repo_head": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "file": { "const": "src/geo/grid.py" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "sha256_nota": { "type": "string" },
+        "constants": {
+          "type": "object",
+          "required": ["BASE_LON", "BASE_LAT", "COLS", "ROWS", "STEP_LON", "STEP_LAT"],
+          "additionalProperties": false,
+          "properties": {
+            "BASE_LON": { "type": "number" },
+            "BASE_LAT": { "type": "number" },
+            "COLS": { "const": 10 },
+            "ROWS": { "const": 5 },
+            "STEP_LON": { "type": "number", "exclusiveMinimum": 0 },
+            "STEP_LAT": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        }
+      }
+    },
+    "crs": { "type": "string", "pattern": "^EPSG:4326" },
+    "indexing": { "type": "string" },
+    "assignment_rule": { "type": "string" },
+    "marker_rule": { "type": "string" },
+    "cells": {
+      "type": "array",
+      "minItems": 50,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["cell_id", "row", "col", "bbox", "centroid"],
+        "additionalProperties": false,
+        "properties": {
+          "cell_id": { "type": "string", "pattern": "^VP-0[0-5][0-9]$" },
+          "row": { "type": "integer", "minimum": 0, "maximum": 4 },
+          "col": { "type": "integer", "minimum": 0, "maximum": 9 },
+          "bbox": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+          "centroid": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+        }
+      }
+    }
+  }
+}

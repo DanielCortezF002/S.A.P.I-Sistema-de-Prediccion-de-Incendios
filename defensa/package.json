@@ -1,0 +1,51 @@
+{
+  "name": "sapi-defensa-2026",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma de defensa SAPI (presentación, dashboard, laboratorio, evidencias). Export estático Next.js.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "prebuild": "npm run check:data",
+    "build": "next build",
+    "postbuild": "node tools/offline/flatten-segments.ts",
+    "build:offline": "npm run build && node tools/offline/package.ts",
+    "serve:offline": "node tools/serve-offline.ts",
+    "monitor:data": "node tools/monitor/build-monitor-data.ts",
+    "monitor:narrative": "node tools/monitor/build-narrative-data.ts",
+    "monitor:demo": "node tools/monitor/demo.ts",
+    "monitor:verify-offline": "node tools/monitor/verify-offline.ts",
+    "serve:connected": "node tools/integration/serve-connected.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "check:data": "node tools/check-data.ts",
+    "integrity": "node tools/integrity/verify.ts",
+    "import": "node tools/import/import.ts",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "probe:file": "node tools/offline/probe-file-protocol.ts",
+    "monitor:v301": "node tools/monitor/build-v301-data.ts",
+    "monitor:impacto": "node tools/monitor/build-impacto-data.ts",
+    "monitor:v302": "node tools/monitor/build-v302-data.ts"
+  },
+  "dependencies": {
+    "maplibre-gl": "4.7.1",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "ajv": "8.20.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
