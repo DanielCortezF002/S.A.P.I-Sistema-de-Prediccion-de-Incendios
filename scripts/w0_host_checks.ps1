@@ -41,7 +41,11 @@ param(
     [Parameter(Mandatory = $true)][string]$OutDir
 )
 
-$ErrorActionPreference = "Continue"
+Set-PSDebug -Off
+$ErrorActionPreference = "Stop"
+$VerbosePreference = "SilentlyContinue"
+$DebugPreference = "SilentlyContinue"
+trap { Write-Host "HARNESS_EVIDENCE_OUTPUT_FAILURE: unexpected error"; exit 3 }
 $KnownChecks = @(
     "selftest",
     "hostfacts",
@@ -62,14 +66,14 @@ $repo = Split-Path -Parent $PSScriptRoot
 $Check = @($Check | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $unknown = @($Check | Where-Object { $KnownChecks -notcontains $_ })
 if ($unknown.Count -gt 0) {
-    Write-Host ("Unknown check(s): " + ($unknown -join ", ") + ". Known: " + ($KnownChecks -join ", "))
+    Write-Host "Unknown check"
     exit 2
 }
 try {
     New-Item -ItemType Directory -Force -Path $OutDir -ErrorAction Stop | Out-Null
     $OutDir = (Resolve-Path -LiteralPath $OutDir -ErrorAction Stop).Path
 } catch {
-    Write-Host ("HARNESS_EVIDENCE_OUTPUT_FAILURE: cannot create OutDir '" + $OutDir + "': " + $_.Exception.Message)
+    Write-Host "HARNESS_EVIDENCE_OUTPUT_FAILURE: cannot create output"
     exit 3
 }
 $rand = [guid]::NewGuid().ToString("N").Substring(0, 8)
@@ -102,9 +106,9 @@ function Save-Evidence([string]$Path, [string]$Text, [bool]$Append) {
             else { [System.IO.File]::WriteAllText($Path, $Text, $utf8) }
             return $true
         } catch {
-            $EvidenceErrors.Add(("{0} {1}: {2}: {3}" -f (UtcNow), (Split-Path -Leaf $Path), $_.Exception.GetType().Name, $_.Exception.Message))
+            $EvidenceErrors.Add("evidence-write-error")
             try { Ensure-OutDir } catch {
-                $EvidenceErrors.Add(("{0} OutDir: {1}" -f (UtcNow), $_.Exception.Message))
+                $EvidenceErrors.Add("evidence-write-error")
                 return $false
             }
         }
@@ -116,25 +120,37 @@ function Write-Text([string]$Path, [string]$Text) {
     Save-Evidence $Path $Text $false | Out-Null
 }
 
-function Add-Log([string]$LogFile, [string]$Text) {
-    Save-Evidence $LogFile ($Text + "`n") $true | Out-Null
+function Add-Log([string]$LogFile, [int]$ExitCode) {
+    Save-Evidence $LogFile ("exit=" + $ExitCode + "`n") $true | Out-Null
 }
 
-function Invoke-Native([string]$LogFile, [string]$Exe, [string[]]$NativeArgs, [string]$Shown = "") {
-    if (-not $Shown) { $Shown = $Exe + " " + ($NativeArgs -join " ") }
-    Add-Log $LogFile ('$ ' + $Shown)
+# Never echo argv, aliases or child output. Docker receives names only
+# (POSTGRES_PASSWORD=***), with temporary process values restored in finally.
+function Invoke-Native([string]$LogFile, [string]$Exe, [string[]]$NativeArgs, [string]$Shown = "", [hashtable]$Secrets = @{}) {
     if (-not (Get-Command $Exe -ErrorAction SilentlyContinue)) {
-        # Never reuse a stale $LASTEXITCODE when the tool is not installed.
-        Add-Log $LogFile "$Exe not found on PATH`nexit=127"
-        return @{ code = 127; out = "$Exe not found on PATH" }
+        Add-Log $LogFile 127
+        return @{ code = 127; out = "" }
     }
-    $global:LASTEXITCODE = 0
-    $lines = & $Exe @NativeArgs 2>&1 | ForEach-Object { "$_" }
-    $code = $LASTEXITCODE
-    $text = ($lines -join "`n")
-    Add-Log $LogFile $text
-    Add-Log $LogFile ("exit=" + $code)
-    return @{ code = $code; out = $text }
+    $previous = @{}
+    $priorPreference = $ErrorActionPreference
+    try {
+        foreach ($key in $Secrets.Keys) {
+            $previous[$key] = [Environment]::GetEnvironmentVariable($key, "Process")
+            [Environment]::SetEnvironmentVariable($key, $Secrets[$key], "Process")
+        }
+        $global:LASTEXITCODE = 127
+        # Windows PowerShell wraps native stderr as ErrorRecord.
+        $ErrorActionPreference = "Continue"
+        $lines = & $Exe @NativeArgs *>&1 | ForEach-Object { "$_" }
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $priorPreference
+        foreach ($key in $previous.Keys) {
+            [Environment]::SetEnvironmentVariable($key, $previous[$key], "Process")
+        }
+    }
+    Add-Log $LogFile $code
+    return @{ code = $code; out = ($lines -join "`n") }
 }
 
 function Last-JsonLine([string]$Text) {
@@ -179,8 +195,8 @@ function New-Result([string]$Name, [string]$Kind) {
 }
 
 function Expect($Result, [string]$Key, $Expected, $Observed, [bool]$Ok) {
-    $Result.expected[$Key] = $Expected
-    $Result.observed[$Key] = $Observed
+    $Result.expected[$Key] = $true
+    $Result.observed[$Key] = $Ok
     if (-not $Ok) { $Result.failures += $Key }
 }
 
@@ -307,21 +323,17 @@ try:
     with urllib.request.urlopen(req, timeout=900) as r:
         status, body = r.status, json.load(r)
 except urllib.error.HTTPError as e:
-    print(json.dumps({"status": e.code, "error_body": e.read().decode("utf-8", "replace")[:400]}))
+    print(json.dumps({"status": e.code}))
     raise SystemExit(0)
 cells = body.get("cells", [])
 payload = "\n".join(f"{c['cell_id']},{c['score']!r},{c['rank']}" for c in cells)
-first = cells[0] if cells else {}
 print(json.dumps({
     "status": status,
     "n_cells": len(cells),
     "forecast_time": body.get("forecast_time"),
-    "first_cell": first.get("cell_id"),
-    "first_score": first.get("score"),
     "ranking_fingerprint": hashlib.sha256(payload.encode("utf-8")).hexdigest(),
     "score_semantics": body.get("score_semantics"),
     "scientific_model_validation": body.get("scientific_model_validation"),
-    "model_version": body.get("model_version"),
 }))
 '@
         $p = Invoke-Native $log "docker" @("exec", $name, "python", "-c", (Python-B64 $predictCode)) "docker exec $name python -c <POST /predict {} + fingerprint>"
@@ -333,12 +345,9 @@ print(json.dumps({
         Expect $r "ranking_fingerprint" $ExpectedFingerprint $pred.ranking_fingerprint ($pred.ranking_fingerprint -eq $ExpectedFingerprint)
         Expect $r "score_semantics" "relative_rank" $pred.score_semantics ($pred.score_semantics -eq "relative_rank")
         Expect $r "scientific_model_validation" $false $pred.scientific_model_validation ($pred.scientific_model_validation -eq $false)
-        $r.observed.first_cell = "$($pred.first_cell) $($pred.first_score)"
-        $r.observed.model_version = $pred.model_version
 
         $uid = Invoke-Native $log "docker" @("exec", $name, "id", "-u")
         Expect $r "container_uid" "10001" $uid.out.Trim() ($uid.out.Trim() -eq "10001")
-        Invoke-Native $log "docker" @("logs", "--tail", "40", $name) | Out-Null
     } finally {
         Remove-Container $log $name
     }
@@ -363,14 +372,14 @@ function Check-BackendContainer($r, [string]$log, [string]$short) {
     $pg = "sapi-w0-pg-bk-$rand"
     $db = "sapiw0bk"
     $dbUser = "sapiw0bk"
-    $dbPassword = "sapi-w0-backend-local-test"
+    $dbPassword = [guid]::NewGuid().ToString("N")
     $migrations = (Resolve-Path (Join-Path $repo "db/migration")).Path
 
     function Start-BackendContainer([string]$ContainerName, [string]$DatasourceUrl) {
         $envArgs = @(
             "-e", "SPRING_DATASOURCE_URL=$DatasourceUrl",
             "-e", "SPRING_DATASOURCE_USERNAME=$dbUser",
-            "-e", "SPRING_DATASOURCE_PASSWORD=$dbPassword",
+            "-e", "SPRING_DATASOURCE_PASSWORD",
             "-e", "SAPI_PERSISTENCE_ENABLED=true",
             "-e", "SAPI_FLYWAY_LOCATIONS=filesystem:/app/db/migration",
             "-e", "SPRING_FLYWAY_FAILONMISSINGLOCATIONS=true"
@@ -379,7 +388,7 @@ function Check-BackendContainer($r, [string]$log, [string]$short) {
         $runArgs = @("run", "-d", "--name", $ContainerName, "--network", $net,
             "-v", "${migrations}:/app/db/migration:ro",
             "-p", "127.0.0.1:${port}:8080") + $envArgs + @($image)
-        $run = Invoke-Native $log "docker" $runArgs
+        $run = Invoke-Native $log "docker" $runArgs -Secrets @{ SPRING_DATASOURCE_PASSWORD = $dbPassword }
         return @{ run = $run; port = $port }
     }
 
@@ -405,7 +414,7 @@ function Check-BackendContainer($r, [string]$log, [string]$short) {
 
         $pgRun = Invoke-Native $log "docker" @(
             "run", "-d", "--name", $pg, "--network", $net, "--tmpfs", "/var/lib/postgresql/data",
-            "-e", "POSTGRES_USER=$dbUser", "-e", "POSTGRES_PASSWORD=$dbPassword", "-e", "POSTGRES_DB=$db", $PostgisImage)
+            "-e", "POSTGRES_USER=$dbUser", "-e", "POSTGRES_PASSWORD", "-e", "POSTGRES_DB=$db", $PostgisImage) -Secrets @{ POSTGRES_PASSWORD = $dbPassword }
         Expect $r "postgis_start" "exit 0" ("exit " + $pgRun.code) ($pgRun.code -eq 0)
         if ($pgRun.code -ne 0) { return }
         $ready = $false
@@ -423,11 +432,9 @@ function Check-BackendContainer($r, [string]$log, [string]$short) {
         Expect $r "container_start" "exit 0" ("exit " + $started.run.code) ($started.run.code -eq 0)
         if ($started.run.code -eq 0) {
             $h = Wait-Health $started.port 60
-            Add-Log $log ("GET http://127.0.0.1:$($started.port)/health -> " + $h.code + " " + $h.body)
             Expect $r "health" "200 {""status"":""UP""}" ("" + $h.code + " " + $h.body) ($h.code -eq 200 -and $h.status -eq "UP")
             $uid = Invoke-Native $log "docker" @("exec", $name, "id", "-u")
             Expect $r "container_uid" "10001" $uid.out.Trim() ($uid.out.Trim() -eq "10001")
-            Invoke-Native $log "docker" @("logs", "--tail", "40", $name) | Out-Null
         }
         Remove-Container $log $name
 
@@ -437,7 +444,6 @@ function Check-BackendContainer($r, [string]$log, [string]$short) {
         $negStarted = Start-BackendContainer $negName "jdbc:postgresql://sapi-w0-pg-unreachable-${rand}:5432/$db"
         if ($negStarted.run.code -eq 0) {
             $hNeg = Wait-Health $negStarted.port 15
-            Add-Log $log ("[negative] GET http://127.0.0.1:$($negStarted.port)/health -> " + $hNeg.code + " " + $hNeg.body)
             $negOk = -not ($hNeg.code -eq 200 -and $hNeg.status -eq "UP")
             Expect $r "negative_no_db_fails_closed" "no 200 UP (sin Postgres alcanzable)" ("" + $hNeg.code + " " + $hNeg.body) $negOk
         } else {
@@ -506,9 +512,8 @@ function Check-FlywayIntegration($r, [string]$log) {
     $pg = "sapi-w0-pg-$rand"
     $db = "sapiw0"
     $user = "sapiw0"
-    $password = "sapi-w0-local-test"
+    $password = [guid]::NewGuid().ToString("N")
     $migrations = (Resolve-Path (Join-Path $repo "db/migration")).Path
-    $r.observed.migrations = (Get-ChildItem $migrations -Filter "V*__*.sql" | Sort-Object Name | ForEach-Object { $_.Name }) -join ", "
     $expectedVersions = Get-ExpectedFlywayVersions $migrations
 
     function Psql([string]$Sql) {
@@ -522,11 +527,11 @@ function Check-FlywayIntegration($r, [string]$log) {
             "--mount", "type=bind,source=$migrations,target=/flyway/sql,readonly",
             "-e", "FLYWAY_URL=jdbc:postgresql://${pg}:5432/$db",
             "-e", "FLYWAY_USER=$user",
-            "-e", "FLYWAY_PASSWORD=$password",
+            "-e", "FLYWAY_PASSWORD",
             $FlywayImage,
             "-locations=filesystem:/flyway/sql", $Command
         )
-        return Invoke-Native $log "docker" $fwArgs ("docker run --rm $FlywayImage -locations=filesystem:/flyway/sql " + $Command)
+        return Invoke-Native $log "docker" $fwArgs -Secrets @{ FLYWAY_PASSWORD = $password }
     }
 
     # Number of migrations a `migrate` applied, read from Flyway's text output.
@@ -541,8 +546,8 @@ function Check-FlywayIntegration($r, [string]$log) {
         Expect $r "network" "created" ("exit " + $n.code) ($n.code -eq 0)
         $run = Invoke-Native $log "docker" @(
             "run", "-d", "--name", $pg, "--network", $net, "--tmpfs", "/var/lib/postgresql/data",
-            "-e", "POSTGRES_USER=$user", "-e", "POSTGRES_PASSWORD=$password", "-e", "POSTGRES_DB=$db", $PostgisImage) `
-            "docker run -d --name $pg --network $net --tmpfs /var/lib/postgresql/data -e POSTGRES_USER=$user -e POSTGRES_PASSWORD=*** -e POSTGRES_DB=$db $PostgisImage"
+            "-e", "POSTGRES_USER=$user", "-e", "POSTGRES_PASSWORD", "-e", "POSTGRES_DB=$db", $PostgisImage) `
+            -Secrets @{ POSTGRES_PASSWORD = $password }
         Expect $r "postgis_start" "exit 0" ("exit " + $run.code) ($run.code -eq 0)
         if ($run.code -ne 0) { return }
         $ready = $false
@@ -569,10 +574,9 @@ function Check-FlywayIntegration($r, [string]$log) {
 
         $history = Psql "SELECT string_agg(version || ':' || success, ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE version IS NOT NULL"
         $cmp = Compare-FlywayHistory $expectedVersions $history
-        $r.observed.flyway_history_expected_literal = $cmp.expected_literal
-        $r.observed.flyway_history_observed_raw = $cmp.observed_raw
-        $r.observed.flyway_history_expected_normalized = $cmp.expected_normalized
-        $r.observed.flyway_history_observed_normalized = $cmp.observed_normalized
+        # Compare in memory. Do not persist flyway_history_expected_literal,
+        # flyway_history_observed_raw, flyway_history_expected_normalized or
+        # flyway_history_observed_normalized. Only the assertion result is public.
         Expect $r "flyway_schema_history" $cmp.expected_normalized $cmp.observed_normalized $cmp.match
         $tables = Psql "SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname='public' AND tablename IN ('celdas_geom','ejecuciones','predicciones_celda')"
         Expect $r "tables" "celdas_geom,ejecuciones,predicciones_celda" $tables ($tables -eq "celdas_geom,ejecuciones,predicciones_celda")
@@ -591,17 +595,15 @@ function Check-SqlMigrationValidation($r, [string]$log) {
     if (-not (Docker-Ready $log)) { Expect $r "docker" "running" "unavailable" $false; return }
     $script = Join-Path $repo "scripts/sapi58_migration_integration.ps1"
     $sqlLog = Join-Path $OutDir "sql-migration-validation.detail.txt"
-    Add-Log $log ('$ ' + "sapi58_migration_integration.ps1 -LogPath $sqlLog")
-    & $script -LogPath $sqlLog *>&1 | ForEach-Object { Add-Log $log "$_" }
+    & $script -LogPath $sqlLog *>&1 | Out-Null
     $code = $LASTEXITCODE
-    Add-Log $log ("exit=" + $code)
+    Add-Log $log $code
     Expect $r "sapi58_migration_integration" "exit 0 (PASS)" ("exit " + $code) ($code -eq 0)
-    $r.observed.detail_log = (Split-Path -Leaf $sqlLog)
 }
 
 # --- main --------------------------------------------------------------------
 $sha = (& git -C $repo rev-parse HEAD 2>$null)
-if (-not $sha) { $sha = "unknown" }
+if ("$sha" -cnotmatch '\A[0-9a-f]{40}\z') { $sha = "unknown" }
 $short = $(if ($sha.Length -ge 7) { $sha.Substring(0, 7) } else { $sha })
 $started = UtcNow
 $results = @()
@@ -635,13 +637,17 @@ foreach ($name in $Check) {
             "sql-migration-validation" { Check-SqlMigrationValidation $r $log }
         }
     } catch {
-        Add-Log $log ("EXCEPTION " + $_.Exception.Message)
+        Add-Log $log 1
         $r.failures += "exception"
     }
     if ($r.expected.Count -eq 0 -and $r.failures.Count -eq 0) { $r.failures += "no-assertions" }
     if ($EvidenceErrors.Count -gt $errorsBefore) { $r.failures += "evidence-write-error" }
     $r.status = $(if ($r.failures.Count -eq 0) { "PASS" } else { "FAIL" })
     $r.finished_utc = UtcNow
+    # Only assertion booleans cross the persistence boundary.
+    $assertions = [ordered]@{}
+    foreach ($key in $r.expected.Keys) { $assertions[$key] = [bool]$r.observed[$key] }
+    $r.observed = $assertions
     $jsonPath = Join-Path $OutDir "$name.json"
     Write-Text $jsonPath ($r | ConvertTo-Json -Depth 8)
     if ($EvidenceErrors.Count -gt $errorsBefore -and $r.status -eq "PASS") {
@@ -657,13 +663,12 @@ foreach ($name in $Check) {
 $checksPass = (@($results | Where-Object { $_.status -ne "PASS" }).Count -eq 0)
 $harnessStatus = $(if ($EvidenceErrors.Count -eq 0) { "PASS" } else { "FAIL" })
 $overall = $(if ($checksPass -and $harnessStatus -eq "PASS") { "PASS" } else { "FAIL" })
-try { Ensure-OutDir } catch { $EvidenceErrors.Add(("{0} OutDir: {1}" -f (UtcNow), $_.Exception.Message)) }
+try { Ensure-OutDir } catch { $EvidenceErrors.Add("evidence-write-error") }
 $summary = [ordered]@{
     schema = "sapi-w0-host-checks-v1"
     sha = $sha
     started_utc = $started
     finished_utc = (UtcNow)
-    machine = [System.Environment]::MachineName
     powershell = $PSVersionTable.PSVersion.ToString()
     checks = @($results | ForEach-Object { [ordered]@{ check = $_.check; kind = $_.kind; status = $_.status; failures = $_.failures } })
     overall = $overall
@@ -678,10 +683,12 @@ $summaryOk = Save-Evidence (Join-Path $OutDir "summary.json") ($summary | Conver
 
 $manifestLines = @()
 try {
-    $manifestLines = @(Get-ChildItem -LiteralPath $OutDir -File -ErrorAction Stop | Where-Object { $_.Name -ne "manifest.sha256" } | Sort-Object Name | ForEach-Object {
+    $allowedFiles = @("summary.json") + @($results | ForEach-Object { "$($_.check).txt"; "$($_.check).json" })
+    if ($Check -contains "sql-migration-validation") { $allowedFiles += "sql-migration-validation.detail.txt" }
+    $manifestLines = @(Get-ChildItem -LiteralPath $OutDir -File -ErrorAction Stop | Where-Object { $allowedFiles -ccontains $_.Name } | Sort-Object Name | ForEach-Object {
         (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName -ErrorAction Stop).Hash.ToLower() + "  " + $_.Name
     })
-} catch { $EvidenceErrors.Add(("{0} manifest: {1}" -f (UtcNow), $_.Exception.Message)) }
+} catch { $EvidenceErrors.Add("evidence-write-error") }
 $manifestOk = Save-Evidence (Join-Path $OutDir "manifest.sha256") (($manifestLines -join "`n") + "`n") $false
 
 # The manifest must cover summary.json and verify against the bytes on disk.
@@ -702,7 +709,6 @@ Write-Host ""
 Write-Host "==================== W0 HOST CHECKS ===================="
 foreach ($x in $results) { Write-Host ("{0,-26} {1}" -f $x.check, $x.status) }
 Write-Host ("OVERALL                    " + $overall)
-Write-Host ("Evidence: " + $OutDir)
 if (-not $evidenceComplete) {
     Write-Host ("HARNESS_EVIDENCE_OUTPUT_FAILURE: " + $EvidenceErrors.Count + " evidence write error(s); evidence is incomplete, do not package it.")
     foreach ($e in $EvidenceErrors) { Write-Host ("  " + $e) }

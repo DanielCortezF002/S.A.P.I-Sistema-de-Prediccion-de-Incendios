@@ -30,10 +30,9 @@ import hashlib
 import importlib.util
 import json
 import os
-import platform
+import re
 import subprocess
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -263,6 +262,7 @@ FINGERPRINT_SNIPPET = (
 class Report:
     def __init__(self) -> None:
         self.rows: list[dict] = []
+        self.revision: str | None = None
 
     def add(self, check: str, status: str, expected: str, observed: str) -> None:
         self.rows.append(
@@ -318,13 +318,18 @@ def output_sources_at(rev: str) -> tuple:
 
 def check_identity(report: Report, allowed_tags: set, skip_remote: bool) -> str:
     head = git("rev-parse", "HEAD")
+    if not re.fullmatch("[0-9a-f]{40}", head):
+        raise ValueError("Invalid Freeze revision")
+    report.revision = head
     if head == BASELINE:
         mode = "A"
         report.add("F1 HEAD", "PASS", f"== {BASELINE[:7]} (modo A)", head[:7])
     else:
         ancestor = (
             subprocess.run(
-                ["git", "merge-base", "--is-ancestor", BASELINE, head], cwd=REPO_ROOT
+                ["git", "merge-base", "--is-ancestor", BASELINE, head],
+                cwd=REPO_ROOT,
+                capture_output=True,
             ).returncode
             == 0
         )
@@ -733,7 +738,11 @@ def check_accidental(report: Report, allow_dirty: bool) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    class FreezeParser(argparse.ArgumentParser):
+        def error(self, message):
+            self.exit(2, "Invalid freeze arguments\n")
+
+    parser = FreezeParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--json", type=Path, help="escribe el reporte JSON en esta ruta"
     )
@@ -748,7 +757,7 @@ def main() -> int:
     args = parser.parse_args()
 
     report = Report()
-    mode = check_identity(report, set(args.allow_tag), args.skip_remote)
+    check_identity(report, set(args.allow_tag), args.skip_remote)
     check_accidental(report, args.allow_dirty)
     check_file_pins(report)
     check_contracts(report)
@@ -758,35 +767,27 @@ def main() -> int:
     check_artifacts(report)
     check_fingerprint(report, args.skip_fingerprint)
 
-    header = {
-        "baseline": BASELINE,
-        "head": git("rev-parse", "HEAD"),
-        "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
-        "mode": mode,
-        "utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "host": platform.node(),
-        "python": platform.python_version(),
-        "git": git("--version"),
-        "command": "python -B scripts/freeze_check.py " + " ".join(sys.argv[1:]),
-        "verdict": "FREEZE CHECK FAILED" if report.failed else "FREEZE CHECK PASS",
-    }
-    for key, value in header.items():
-        print(f"{key}: {value}")
-    width = max(len(row["check"]) for row in report.rows)
-    for row in report.rows:
-        print(
-            f"{row['status']:<5} {row['check']:<{width}}  "
-            f"esperado={row['expected']}  observado={row['observed']}"
-        )
+    # Bind the report to the checkout evaluated by F1, independently of the gate.
+    if not report.revision or git("rev-parse", "HEAD") != report.revision:
+        print("FREEZE CHECK FAILED", file=sys.stderr)
+        return 1
+
+    # Check names are internal constants. Values and diagnostic text are private.
+    rows = [{"check": row["check"], "status": row["status"]} for row in report.rows]
+    for row in rows:
+        print(row["status"], row["check"])
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(
-            json.dumps({**header, "checks": report.rows}, ensure_ascii=False, indent=2)
-            + "\n",
+            json.dumps({"sha": report.revision, "checks": rows}) + "\n",
             encoding="utf-8",
         )
     return 1 if report.failed else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:
+        print("FREEZE CHECK FAILED", file=sys.stderr)
+        sys.exit(1)
