@@ -44,6 +44,8 @@ NOT_VERIFIABLE_IN_THIS_ENVIRONMENT.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import stat
 import json
 import os
 import re
@@ -297,9 +299,12 @@ def stale_evidence_paths(job: str, changed: list[str]) -> list[str]:
 class JobRun:
     """Ejecuta los comandos de un job y deja su log en la carpeta de evidencia."""
 
-    def __init__(self, name: str, out_dir: Path, cwd: Path) -> None:
+    def __init__(
+        self, name: str, out_dir: Path, cwd: Path, revision: str | None = None
+    ) -> None:
         self.name = name
         self.cwd = cwd
+        self.revision = revision if revision is not None else head_sha(cwd)
         self.log_path = out_dir / f"{name}.txt"  # *.log está en .gitignore
         self.commands: list[str] = []
         self.details: dict = {}
@@ -333,24 +338,237 @@ class JobRun:
         }
 
 
+def require_evidence(condition: bool) -> None:
+    if not condition:
+        raise ValueError("invalid gate evidence")
+
+
+def unique_fields(pairs):
+    result = dict(pairs)
+    require_evidence(len(result) == len(pairs))
+    return result
+
+
+def evidence_bytes(path: Path) -> bytes:
+    info = path.lstat()
+    require_evidence(
+        stat.S_ISREG(info.st_mode)
+        and info.st_nlink == 1
+        and 0 < info.st_size <= 1_048_576
+    )
+    with path.open("rb") as stream:
+        require_evidence(os.path.samestat(info, os.fstat(stream.fileno())))
+        data = stream.read(info.st_size + 1)
+    require_evidence(len(data) == info.st_size and os.path.samestat(info, path.lstat()))
+    return data
+
+
+def evidence_json(data: bytes, fields: str) -> dict:
+    result = json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique_fields)
+    require_evidence(type(result) is dict and set(result) == set(fields.split()))
+    return result
+
+
+def verify_exit(code: int, failed: bool) -> str:
+    # Only 1 means a documented negative check. Other nonzero exits
+    # include harness errors, interruptions and invalid invocation.
+    require_evidence(type(code) is int and code == int(failed))
+    return FAIL if failed else PASS
+
+
 def job_freeze(run: JobRun, out_dir: Path, allowed_tags: tuple[str, ...]) -> str:
-    # A stale report can never satisfy this invocation.
     with tempfile.TemporaryDirectory(dir=out_dir) as workspace:
         json_path = Path(workspace) / "freeze_check.json"
+        before = Path(workspace).lstat()
         code = run.run(freeze_command(json_path, allowed_tags))
-        if not json_path.is_file() or json_path.is_symlink():
-            return FAIL
-        report = json.loads(json_path.read_text("utf-8"))
-        status, _ = freeze_gate_status(report)
-        if status != PASS or code != 0:
-            return FAIL
-        if set(report) != {"checks"} or any(
-            set(row) != {"check", "status"}
-            or row["check"] not in MANDATORY_FREEZE_CHECKS
-            for row in report["checks"]
-        ):
-            return FAIL
-        return PASS
+        require_evidence(os.path.samestat(before, Path(workspace).lstat()))
+        rows = evidence_json(evidence_bytes(json_path), "checks")["checks"]
+        require_evidence(
+            type(rows) is list and len(rows) == len(MANDATORY_FREEZE_CHECKS)
+        )
+        for row in rows:
+            require_evidence(
+                type(row) is dict
+                and set(row) == {"check", "status"}
+                and row["check"] in MANDATORY_FREEZE_CHECKS
+                and row["status"] in (PASS, FAIL)
+            )
+        require_evidence({row["check"] for row in rows} == set(MANDATORY_FREEZE_CHECKS))
+        status, _ = freeze_gate_status({"checks": rows})
+        return verify_exit(code, status == FAIL)
+
+
+HOST_KINDS = {
+    "container-smoke-ml": "W0.2 ML image smoke",
+    "container-smoke-backend": "W0.3 backend image smoke",
+    "flyway-integration": "W0.4 REAL FLYWAY INTEGRATION VALIDATION",
+    "sql-migration-validation": "SQL MIGRATION VALIDATION (psql, not Flyway)",
+}
+HOST_ASSERTIONS = {
+    "container-smoke-ml": (
+        "image_build container_start health predict_status n_cells forecast_time "
+        "ranking_fingerprint score_semantics scientific_model_validation container_uid"
+    ),
+    "container-smoke-backend": (
+        "image_build network postgis_start postgis_ready container_start health "
+        "container_uid negative_no_db_fails_closed"
+    ),
+    "flyway-integration": (
+        "network postgis_start postgis_ready migrate_1_exit migrate_1_executed "
+        "validate_exit info_exit migrate_2_exit migrate_2_executed flyway_schema_history "
+        "tables cells invalid_geometries"
+    ),
+    "sql-migration-validation": "sapi58_migration_integration",
+}
+
+
+def required_assertions(name: str, failures: list) -> set:
+    # Mirror the explicit early returns of w0_host_checks.ps1. A failure
+    # cannot excuse an unrelated missing assertion.
+    if failures == ["docker"]:
+        return {"docker"}
+    keys = HOST_ASSERTIONS[name].split()
+    stops = {"image_build", "postgis_start", "postgis_ready"}
+    if name == "container-smoke-backend":
+        stops.add("network")
+        if "container_start" in failures:
+            keys.remove("health")
+            keys.remove("container_uid")
+    if name == "container-smoke-ml":
+        stops.add("container_start")
+        if "predict" in failures:
+            keys = keys[:3] + ["predict"]
+    for i, key in enumerate(keys):
+        if key in stops and key in failures:
+            return set(keys[: i + 1])
+    return set(keys)
+
+
+def host_files(folder: Path, names: tuple) -> dict:
+    require_evidence(
+        stat.S_ISDIR(folder.lstat().st_mode)
+        and not getattr(folder, "is_junction", lambda: False)()
+    )
+    names_expected = {"summary.json"} | {
+        n + ext for n in names for ext in (".json", ".txt")
+    }
+    sql = "sql-migration-validation.detail.txt"
+    if "sql-migration-validation" in names and (folder / sql).exists():
+        names_expected.add(sql)
+    require_evidence(
+        {p.name for p in folder.iterdir()} == names_expected | {"manifest.sha256"}
+    )
+    files = {name: evidence_bytes(folder / name) for name in names_expected}
+    manifest = (
+        evidence_bytes(folder / "manifest.sha256").decode("utf-8-sig").splitlines()
+    )
+    expected = {
+        hashlib.sha256(data).hexdigest() + "  " + name for name, data in files.items()
+    }
+    require_evidence(len(manifest) == len(expected) and set(manifest) == expected)
+    return files
+
+
+def timestamp(value: str) -> datetime:
+    require_evidence(type(value) is str and len(value) == 20)
+    return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+
+
+def validate_host(folder: Path, names: tuple, revision: str, code: int) -> str:
+    files = host_files(folder, names)
+    report = evidence_json(
+        files["summary.json"],
+        "schema sha started_utc finished_utc powershell checks overall harness_evidence",
+    )
+    require_evidence(
+        report["schema"] == "sapi-w0-host-checks-v1"
+        and report["sha"] == revision
+        and bool(re.fullmatch("[0-9a-f]{40}", revision))
+    )
+    require_evidence(
+        bool(re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,3}", report["powershell"]))
+    )
+    harness = report["harness_evidence"]
+    require_evidence(
+        type(harness) is dict
+        and set(harness) == {"status", "write_errors", "outdir_cloud_synced"}
+        and harness["status"] == PASS
+        and harness["write_errors"] == []
+        and type(harness["outdir_cloud_synced"]) is bool
+    )
+    checks = report["checks"]
+    require_evidence(type(checks) is list and len(checks) == len(names))
+    start, end = timestamp(report["started_utc"]), timestamp(report["finished_utc"])
+    failed = False
+    for name, check in zip(names, checks):
+        require_evidence(
+            type(check) is dict
+            and set(check) == {"check", "kind", "status", "failures"}
+        )
+        require_evidence(check["check"] == name and check["kind"] == HOST_KINDS[name])
+        failures = check["failures"]
+        require_evidence(
+            type(failures) is list and all(type(x) is str for x in failures)
+        )
+        require_evidence(check["status"] == (FAIL if failures else PASS))
+        detail = evidence_json(
+            files[name + ".json"],
+            "check kind status started_utc finished_utc expected observed failures log",
+        )
+        require_evidence(
+            all(detail[k] == v for k, v in check.items())
+            and detail["log"] == name + ".txt"
+        )
+        require_evidence(
+            start
+            <= timestamp(detail["started_utc"])
+            <= timestamp(detail["finished_utc"])
+            <= end
+        )
+        start = timestamp(detail["finished_utc"])
+        expected, observed = detail["expected"], detail["observed"]
+        require_evidence(
+            type(expected) is dict
+            and type(observed) is dict
+            and set(expected) == set(observed) == required_assertions(name, failures)
+            and all(v is True for v in expected.values())
+            and all(type(v) is bool for v in observed.values())
+        )
+        require_evidence(
+            len(failures) == len(set(failures))
+            and set(failures) == {k for k, v in observed.items() if not v}
+        )
+        log = files[name + ".txt"].decode("utf-8-sig").splitlines()
+        require_evidence(
+            len(log) >= 3
+            and log[0] == f"# {name} - {HOST_KINDS[name]}"
+            and log[1].startswith(f"# sha={revision} utc=")
+            and all(re.fullmatch(r"exit=-?[0-9]+", line) for line in log[2:])
+        )
+        require_evidence(
+            timestamp(detail["started_utc"])
+            <= timestamp(log[1].split("utc=", 1)[1])
+            <= start
+        )
+        if name == "sql-migration-validation":
+            extra = files.get(name + ".detail.txt")
+            if failures == ["docker"]:
+                require_evidence(extra is None)
+            else:
+                require_evidence(extra is not None)
+                lines = extra.decode(
+                    "utf-16" if extra.startswith(b"\xff\xfe") else "utf-8-sig"
+                ).splitlines()
+                require_evidence(
+                    len(lines) >= 2
+                    and all(x in (PASS, FAIL) for x in lines)
+                    and lines[-1] == check["status"]
+                    and (FAIL in lines[:-1]) == bool(failures)
+                )
+        failed |= bool(failures)
+    status = verify_exit(code, failed)
+    require_evidence(report["overall"] == status)
+    return status
 
 
 def job_python(run: JobRun, out_dir: Path) -> str:
@@ -420,23 +638,12 @@ def job_docker(run: JobRun, out_dir: Path) -> str:
             log.write(f"\n{NOT_VERIFIABLE}: falta {', '.join(missing)}\n")
         return NOT_VERIFIABLE
     checks_dir = out_dir / run.name
+    require_evidence(not os.path.lexists(checks_dir))
     checks = ",".join(JOBS[run.name]["checks"])
     code = run.run(
         [*shell, HOST_CHECKS_SCRIPT, "-Check", checks, "-OutDir", str(checks_dir)]
     )
-    summary = checks_dir / "summary.json"
-    if not summary.is_file() or summary.is_symlink():
-        return FAIL
-    evidence = json.loads(summary.read_text("utf-8-sig"))
-    checks = evidence.get("checks", [])
-    if (
-        evidence.get("overall") != PASS
-        or evidence.get("harness_evidence", {}).get("status") != PASS
-        or [row["check"] for row in checks] != list(JOBS[run.name]["checks"])
-        or any(row["status"] != PASS or row["failures"] for row in checks)
-    ):
-        return FAIL
-    return PASS if code == 0 else FAIL
+    return validate_host(checks_dir, JOBS[run.name]["checks"], run.revision, code)
 
 
 def branch_name(cwd: Path) -> str:
@@ -464,7 +671,7 @@ def run_jobs(jobs: list[str], out_dir: Path, cwd: Path, allowed_tags) -> dict:
     }
     for name in jobs:
         print(f"[{utc_now()}] {name} ...", flush=True)
-        run = JobRun(name, out_dir, cwd)
+        run = JobRun(name, out_dir, cwd, sha)
         if name == "freeze":
             status = job_freeze(run, out_dir, allowed_tags)
         elif name == "python":
@@ -536,7 +743,7 @@ def public_summary(job: str, result: dict) -> dict:
     if status == NOT_VERIFIABLE:
         if not JOBS[job]["docker"] or steps:
             raise ValueError("invalid unavailable state")
-    elif len(steps) != expected or (status == PASS and FAIL in steps):
+    elif len(steps) != expected or ((status == FAIL) != (FAIL in steps)):
         raise ValueError("inconsistent result")
     return {
         "schema": 1,
@@ -620,7 +827,11 @@ def main(argv: list[str] | None = None) -> int:
             )
         ):
             raise ValueError("invalid gate selection")
-        return ci_gate(args.job[0])
+        try:
+            return ci_gate(args.job[0])
+        except Exception:
+            print("GATE FAIL: incomplete evidence", file=sys.stderr)
+            return 1
 
     if args.list:
         for name, job in JOBS.items():

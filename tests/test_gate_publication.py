@@ -1,5 +1,6 @@
 """Offline regression tests. No Docker daemon, external service or model."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -218,18 +219,342 @@ def test_freeze_private_input_never_reused(mode, tmp_path, monkeypatch):
         return 0
 
     monkeypatch.setattr(run, "run", fake)
-    expected = "PASS" if mode == "strict" else "FAIL"
-    assert gate.job_freeze(run, tmp_path, ()) == expected
+    if mode == "strict":
+        assert gate.job_freeze(run, tmp_path, ()) == "PASS"
+    else:
+        with pytest.raises((ValueError, OSError)):
+            gate.job_freeze(run, tmp_path, ())
     assert not list(tmp_path.rglob("*.json"))
 
 
-def test_unavailable_is_not_success(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "job", [job for job, spec in gate.JOBS.items() if spec["docker"]]
+)
+def test_unavailable_is_not_success(job, tmp_path, monkeypatch):
     output = prepare(tmp_path, monkeypatch)
     monkeypatch.setattr(gate, "head_sha", lambda cwd: "b" * 40)
     monkeypatch.setattr(gate, "docker_available", lambda: False)
     monkeypatch.setattr(gate, "powershell_command", lambda: None)
-    assert gate.ci_gate("container-smoke") == 2
+    assert gate.main(["--job", job, "--ci-summary"]) == 2
     directory = output.read_text().strip().split("=")[1]
     report = json.loads((tmp_path / directory / "summary.json").read_bytes())
     assert report["status"] == gate.NOT_VERIFIABLE
     assert report["steps"] == []
+
+
+CHECKED_JOBS = (
+    "freeze",
+    "sql-migration-validation",
+    "flyway-integration",
+    "container-smoke",
+)
+REVISION = "b" * 40
+
+
+def fake_host(folder, job, case, failed):
+    folder.mkdir()
+    checks = []
+    stamp = gate.utc_now()
+    for index, name in enumerate(gate.JOBS[job]["checks"]):
+        assertions = gate.HOST_ASSERTIONS[name].split()
+        bad = failed and index == 0
+        failures = [assertions[-1]] if bad else []
+        check = dict(
+            check=name,
+            kind=gate.HOST_KINDS[name],
+            status="FAIL" if bad else "PASS",
+            failures=failures,
+        )
+        checks.append(check)
+        detail = dict(
+            **check,
+            started_utc=stamp,
+            finished_utc=stamp,
+            log=name + ".txt",
+            expected={k: True for k in assertions},
+            observed={k: k not in failures for k in assertions},
+        )
+        if case == "partial_detail":
+            detail["observed"].pop(assertions[-1])
+        if case == "false_boolean":
+            detail["expected"][assertions[0]] = 1
+        if case == "incoherent":
+            detail["observed"][assertions[0]] = False
+        (folder / (name + ".json")).write_text(json.dumps(detail))
+        (folder / (name + ".txt")).write_text(
+            f"# {name} - {check['kind']}\n# sha={REVISION} utc={stamp}\nexit=0\n"
+        )
+        if name == "sql-migration-validation":
+            (folder / (name + ".detail.txt")).write_text((check["status"] + "\n") * 2)
+    report = dict(
+        schema="sapi-w0-host-checks-v1",
+        sha=REVISION,
+        started_utc=stamp,
+        finished_utc=stamp,
+        powershell="7.4.0",
+        checks=checks,
+        overall="FAIL" if failed else "PASS",
+        harness_evidence=dict(
+            status="PASS", write_errors=[], outdir_cloud_synced=False
+        ),
+    )
+    if case == "harness_failure":
+        report["harness_evidence"]["status"] = "FAIL"
+    elif case == "wrong_clock":
+        report["started_utc"] = "9999-01-01T00:00:00Z"
+    elif case == "foreign":
+        report["sha"] = "c" * 40
+    elif case == "unknown":
+        report["sha"] = "unknown"
+    elif case == "short":
+        report["sha"] = REVISION[:12]
+    elif case == "no_sha":
+        del report["sha"]
+    elif case == "harness":
+        report["harness_evidence"]["write_errors"] = [MARK]
+    elif case == "overall":
+        report["overall"] = "FAIL" if not failed else "PASS"
+    elif case == "kind":
+        checks[0]["kind"] = MARK
+    elif case == "empty_failures":
+        checks[0]["failures"] = []
+    return report
+
+
+def fake_report(job, command, case):
+    failed = case in {
+        "fail",
+        "failed_extra",
+        "failed_missing",
+        "empty_failures",
+        "failed_foreign",
+        "failed_zero",
+        "failed_truncated",
+    }
+    code = 1 if failed or case == "wrong_exit" else 0
+    if case == "failed_zero":
+        code = 0
+    if case == "generator_error":
+        code = 3
+    if job == "freeze":
+        target = Path(command[command.index("--json") + 1])
+        report = {
+            "checks": [
+                {"check": k, "status": "PASS"} for k in gate.MANDATORY_FREEZE_CHECKS
+            ]
+        }
+        if failed:
+            report["checks"][0]["status"] = "FAIL"
+    else:
+        target = Path(command[command.index("-OutDir") + 1]) / "summary.json"
+        report = fake_host(target.parent, job, case, failed)
+    rows = report["checks"]
+    if case in ("extra", "failed_extra"):
+        rows[0]["observed"] = MARK
+    elif case == "failed_foreign":
+        report["sha"] = "d" * 40
+    elif case == "incomplete":
+        rows.pop()
+    elif case == "duplicate":
+        rows.append(rows[0])
+    elif case == "wrong_type":
+        rows[0]["status"] = True
+    elif case == "skip":
+        rows[0]["status"] = "SKIP"
+    elif case == "unknown_status":
+        rows[0]["status"] = MARK
+    elif case == "wrong_name":
+        rows[0]["check"] = MARK
+    elif case == "invalid_checks":
+        report["checks"] = {}
+    elif case == "missing" or case == "failed_missing":
+        return code
+    data = json.dumps(report)
+    if case in ("invalid_json", "failed_truncated"):
+        data = "{"
+    if case == "duplicate_field":
+        data = '{"checks":[],' + data[1:]
+    target.write_text(data)
+    if case == "hardlink":
+        os.link(target, target.parent.parent / "linked")
+    if case == "unexpected":
+        (target.parent / "unexpected.xml").write_text(MARK)
+    if job != "freeze" and case != "no_manifest":
+        lines = [
+            hashlib.sha256(p.read_bytes()).hexdigest() + "  " + p.name
+            for p in target.parent.iterdir()
+        ]
+        if case == "bad_hash":
+            lines[0] = "0" * 64 + lines[0][64:]
+        if case == "duplicate_manifest":
+            lines.append(lines[0])
+        (target.parent / "manifest.sha256").write_text("\n".join(lines) + "\n")
+    return code
+
+
+def check_ci(job, case, tmp_path, monkeypatch, capsys):
+    output = prepare(tmp_path, monkeypatch)
+    evaluated = tmp_path / "evaluated"
+    evaluated.mkdir()
+    calls = []
+
+    def revision(cwd):
+        calls.append(cwd)
+        return REVISION if cwd == evaluated else "d" * 40
+
+    monkeypatch.setattr(gate, "REPO_ROOT", evaluated)
+    monkeypatch.setattr(gate, "head_sha", revision)
+    monkeypatch.setattr(gate, "powershell_command", lambda: ["synthetic"])
+    monkeypatch.setattr(gate, "docker_available", lambda: True)
+    completed = []
+
+    def fake(run, command):
+        code = fake_report(job, command, case)
+        run.commands.append("FAIL" if code else "PASS")
+        completed.append(code)
+        return code
+
+    monkeypatch.setattr(gate.JobRun, "run", fake)
+    result = gate.main(["--job", job, "--ci-summary"])
+    captured = capsys.readouterr()
+    assert calls == [evaluated] and len(completed) == 1
+    assert MARK not in captured.out + captured.err + output.read_text()
+    if case in ("ok", "fail"):
+        assert result == completed[0] == int(case == "fail")
+        assert captured.err == ""
+        key, dirname = output.read_text().strip().split("=")
+        assert key == "summary_dir"
+        payload = json.loads((tmp_path / dirname / "summary.json").read_bytes())
+        assert payload["job"] == job and payload["status"] == (
+            "PASS" if case == "ok" else "FAIL"
+        )
+        assert payload["steps"] == [payload["status"]]
+    else:
+        assert result == 1 and captured.err == "GATE FAIL: incomplete evidence\n"
+        assert not output.read_bytes()
+        assert not list(tmp_path.glob("sapi-public-*"))
+
+
+@pytest.mark.parametrize("job", CHECKED_JOBS)
+@pytest.mark.parametrize(
+    "case",
+    [
+        "ok",
+        "fail",
+        "missing",
+        "failed_missing",
+        "hardlink",
+        "invalid_json",
+        "duplicate_field",
+        "extra",
+        "failed_extra",
+        "incomplete",
+        "duplicate",
+        "wrong_type",
+        "skip",
+        "unknown_status",
+        "wrong_name",
+        "invalid_checks",
+        "wrong_exit",
+        "generator_error",
+        "failed_zero",
+        "failed_truncated",
+    ],
+)
+def test_evidence_through_ci(job, case, tmp_path, monkeypatch, capsys):
+    check_ci(job, case, tmp_path, monkeypatch, capsys)
+
+
+@pytest.mark.parametrize("job", CHECKED_JOBS[1:])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "no_sha",
+        "harness_failure",
+        "wrong_clock",
+        "short",
+        "unknown",
+        "foreign",
+        "failed_foreign",
+        "harness",
+        "overall",
+        "kind",
+        "partial_detail",
+        "false_boolean",
+        "incoherent",
+        "empty_failures",
+        "no_manifest",
+        "unexpected",
+        "bad_hash",
+        "duplicate_manifest",
+    ],
+)
+def test_host_evidence_through_ci(job, case, tmp_path, monkeypatch, capsys):
+    check_ci(job, case, tmp_path, monkeypatch, capsys)
+
+
+@pytest.mark.parametrize("job", CHECKED_JOBS[1:])
+@pytest.mark.parametrize("failure", [False, True])
+def test_real_host_writer_with_synthetic_checks(
+    job, failure, tmp_path, monkeypatch, capsys
+):
+    """Use the actual PS result, summary and manifest writers, never a daemon."""
+    shell = gate.powershell_command()
+    if not shell:
+        pytest.skip("PowerShell required for host serialization")
+    output = prepare(tmp_path, monkeypatch)
+    workspace = tmp_path / "evaluated"
+    workspace.mkdir()
+    harness = (ROOT / gate.HOST_CHECKS_SCRIPT).read_text(encoding="utf8")
+    functions = {
+        "container-smoke-ml": "Check-MlContainer",
+        "container-smoke-backend": "Check-BackendContainer",
+        "flyway-integration": "Check-FlywayIntegration",
+        "sql-migration-validation": "Check-SqlMigrationValidation",
+    }
+    doubles = [
+        "function git { '" + REVISION + "' }",
+        "function docker { throw 'unexpected daemon call' }",
+    ]
+    for name, fn in functions.items():
+        keys = gate.HOST_ASSERTIONS[name].split()
+        doubles.append("function " + fn + "($r, $log, $short) {")
+        doubles.append(
+            '  $op = Invoke-Native $log $env:TEST_INTERPRETER @("-I","-B","result.py")'
+        )
+        for key in keys:
+            outcome = "($op.code -eq 0)" if key == keys[-1] else "$true"
+            doubles.append(f'  Expect $r "{key}" "synthetic" $op.out {outcome}')
+        if name == "sql-migration-validation":
+            doubles.append(
+                '  $state = if ($op.code -eq 0) { "PASS" } else { "FAIL" }\n'
+                "  @($state,$state) | Out-File -Encoding utf8 -FilePath "
+                '(Join-Path $OutDir "sql-migration-validation.detail.txt")'
+            )
+        doubles.append("}")
+    marker = "$sha = (& git -C $repo rev-parse HEAD 2>$null)"
+    assert harness.count(marker) == 1
+    path = workspace / "synthetic.ps1"
+    path.write_text(
+        harness.replace(marker, "\n".join(doubles) + "\n" + marker),
+        encoding="utf-8-sig",
+    )
+    (workspace / "result.py").write_text(
+        f"print('{MARK}'); raise SystemExit({int(failure)})"
+    )
+    monkeypatch.setenv("TEST_INTERPRETER", sys.executable)
+    monkeypatch.setattr(gate, "REPO_ROOT", workspace)
+    monkeypatch.setattr(gate, "HOST_CHECKS_SCRIPT", str(path))
+    monkeypatch.setattr(
+        gate, "head_sha", lambda cwd: REVISION if cwd == workspace else "e" * 40
+    )
+    monkeypatch.setattr(gate, "docker_available", lambda: True)
+    assert gate.main(["--job", job, "--ci-summary"]) == int(failure)
+    streams = capsys.readouterr()
+    assert not streams.err and MARK not in streams.out
+    key, directory = output.read_text().strip().split("=")
+    assert key == "summary_dir"
+    public = json.loads((tmp_path / directory / "summary.json").read_bytes())
+    assert public["status"] == ("FAIL" if failure else "PASS")
+    assert public["failed_steps"] == int(failure)
+    assert MARK not in json.dumps(public)
