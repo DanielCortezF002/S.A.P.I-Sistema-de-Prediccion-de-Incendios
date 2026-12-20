@@ -382,7 +382,13 @@ def job_freeze(run: JobRun, out_dir: Path, allowed_tags: tuple[str, ...]) -> str
         before = Path(workspace).lstat()
         code = run.run(freeze_command(json_path, allowed_tags))
         require_evidence(os.path.samestat(before, Path(workspace).lstat()))
-        rows = evidence_json(evidence_bytes(json_path), "checks")["checks"]
+        require_evidence(head_sha(run.cwd) == run.revision)
+        report = evidence_json(evidence_bytes(json_path), "sha checks")
+        require_evidence(
+            report["sha"] == run.revision
+            and bool(re.fullmatch("[0-9a-f]{40}", run.revision))
+        )
+        rows = report["checks"]
         require_evidence(
             type(rows) is list and len(rows) == len(MANDATORY_FREEZE_CHECKS)
         )

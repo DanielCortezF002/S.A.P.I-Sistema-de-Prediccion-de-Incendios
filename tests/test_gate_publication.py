@@ -1,6 +1,9 @@
 """Offline regression tests. No Docker daemon, external service or model."""
 
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
+from io import StringIO
+from types import SimpleNamespace
 import json
 import os
 from pathlib import Path
@@ -11,6 +14,7 @@ import sys
 import pytest
 import yaml
 
+from scripts import freeze_check as freeze
 from scripts import merge_gate as gate
 
 MARK = "SYNTHETIC_ONLY_PRIVATE_491"
@@ -214,7 +218,7 @@ def test_freeze_private_input_never_reused(mode, tmp_path, monkeypatch):
             rows[0]["observed"] = MARK
         if mode != "missing":
             Path(command[command.index("--json") + 1]).write_text(
-                json.dumps({"checks": rows})
+                json.dumps({"sha": run.revision, "checks": rows})
             )
         return 0
 
@@ -339,9 +343,10 @@ def fake_report(job, command, case):
     if job == "freeze":
         target = Path(command[command.index("--json") + 1])
         report = {
+            "sha": REVISION,
             "checks": [
                 {"check": k, "status": "PASS"} for k in gate.MANDATORY_FREEZE_CHECKS
-            ]
+            ],
         }
         if failed:
             report["checks"][0]["status"] = "FAIL"
@@ -417,7 +422,8 @@ def check_ci(job, case, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(gate.JobRun, "run", fake)
     result = gate.main(["--job", job, "--ci-summary"])
     captured = capsys.readouterr()
-    assert calls == [evaluated] and len(completed) == 1
+    assert calls == [evaluated] * (2 if job == "freeze" else 1)
+    assert len(completed) == 1
     assert MARK not in captured.out + captured.err + output.read_text()
     if case in ("ok", "fail"):
         assert result == completed[0] == int(case == "fail")
@@ -558,3 +564,120 @@ def test_real_host_writer_with_synthetic_checks(
     assert public["status"] == ("FAIL" if failure else "PASS")
     assert public["failed_steps"] == int(failure)
     assert MARK not in json.dumps(public)
+
+
+@pytest.mark.parametrize("code", [0, 1])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "same",
+        "missing",
+        "short",
+        "unknown",
+        "foreign",
+        "changed",
+        "after",
+        "invalid_type",
+    ],
+)
+def test_freeze_producer_revision_through_publication(
+    case, code, tmp_path, monkeypatch, capsys
+):
+    """Run real F1 and both JSON boundaries against disconnected Git and check doubles."""
+    output = prepare(tmp_path, monkeypatch)
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    foreign = "c" * 40
+    initial = foreign if case == "foreign" else REVISION
+    producer_heads = iter([initial, foreign if case == "changed" else initial])
+    consumer_heads = iter([REVISION, foreign if case == "after" else REVISION])
+    monkeypatch.setattr(gate, "REPO_ROOT", checkout)
+    monkeypatch.setattr(freeze, "REPO_ROOT", checkout)
+    monkeypatch.setattr(freeze, "BASELINE", REVISION)
+    monkeypatch.setattr(freeze, "PINNED_TAGS", {"fixture": "a" * 40})
+
+    def consumer_head(cwd):
+        assert cwd == checkout
+        return next(consumer_heads)
+
+    def producer_git(*args):
+        if args == ("rev-parse", "HEAD"):
+            return next(producer_heads)
+        return {
+            ("tag", "-l"): "fixture",
+            ("ls-remote", "--tags", "--refs", "origin"): "a" * 40
+            + "\trefs/tags/fixture",
+            ("ls-remote", "origin", "refs/heads/main"): REVISION,
+        }[args]
+
+    def ancestor(command, cwd, capture_output):
+        assert command == ["git", "merge-base", "--is-ancestor", REVISION, foreign]
+        assert cwd == checkout and capture_output
+        return SimpleNamespace(returncode=0)
+
+    def synthetic_checks(report, skip):
+        assert not skip
+        for key in gate.MANDATORY_FREEZE_CHECKS[4:]:
+            failed = code == 1 and key == "F2 fingerprint Modelo D"
+            report.add(key, "FAIL" if failed else "PASS", MARK, MARK)
+
+    monkeypatch.setattr(gate, "head_sha", consumer_head)
+    monkeypatch.setattr(freeze, "git", producer_git)
+    monkeypatch.setattr(freeze, "subprocess", SimpleNamespace(run=ancestor))
+    for check in (
+        "accidental",
+        "file_pins",
+        "contracts",
+        "ml_service",
+        "readiness",
+        "frozen_paths",
+        "artifacts",
+    ):
+        monkeypatch.setattr(freeze, "check_" + check, lambda *args: None)
+    monkeypatch.setattr(freeze, "check_fingerprint", synthetic_checks)
+    producer_results = []
+
+    def produce(run, command):
+        path = Path(command[command.index("--json") + 1])
+        monkeypatch.setattr(sys, "argv", command[2:])
+        console = StringIO()
+        with redirect_stdout(console), redirect_stderr(console):
+            actual = freeze.main()
+        assert initial not in console.getvalue() and MARK not in console.getvalue()
+        if case == "changed":
+            assert actual == 1 and not path.exists()
+            assert console.getvalue() == "FREEZE CHECK FAILED\n"
+        else:
+            assert actual == code
+            evidence = json.loads(path.read_bytes())
+            assert evidence["sha"] == initial and len(evidence["checks"]) == 27
+            if case == "missing":
+                del evidence["sha"]
+            elif case == "short":
+                evidence["sha"] = initial[:12]
+            elif case == "unknown":
+                evidence["sha"] = "unknown"
+            elif case == "invalid_type":
+                evidence["sha"] = [initial]
+            path.write_text(json.dumps(evidence))
+        producer_results.append(actual)
+        # A broken producer may even return zero without a report.
+        run.commands.append(gate.FAIL if code else gate.PASS)
+        return code
+
+    monkeypatch.setattr(gate.JobRun, "run", produce)
+    result = gate.main(["--job", "freeze", "--ci-summary"])
+    captured = capsys.readouterr()
+    assert producer_results == [1 if case == "changed" else code]
+    assert next(producer_heads, None) is None and next(consumer_heads, None) is None
+    if case == "same":
+        assert result == code and not captured.err
+        key, folder = output.read_text().strip().split("=")
+        assert key == "summary_dir"
+        data = (tmp_path / folder / "summary.json").read_text()
+        assert REVISION not in data and "sha" not in json.loads(data)
+        assert json.loads(data)["status"] == ("FAIL" if code else "PASS")
+    else:
+        assert result == 1 and captured.err == "GATE FAIL: incomplete evidence\n"
+        assert output.read_bytes() == b""
+        assert not list(tmp_path.glob("sapi-public-*"))

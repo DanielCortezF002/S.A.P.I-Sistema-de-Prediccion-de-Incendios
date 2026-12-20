@@ -30,6 +30,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -261,6 +262,7 @@ FINGERPRINT_SNIPPET = (
 class Report:
     def __init__(self) -> None:
         self.rows: list[dict] = []
+        self.revision: str | None = None
 
     def add(self, check: str, status: str, expected: str, observed: str) -> None:
         self.rows.append(
@@ -316,6 +318,9 @@ def output_sources_at(rev: str) -> tuple:
 
 def check_identity(report: Report, allowed_tags: set, skip_remote: bool) -> str:
     head = git("rev-parse", "HEAD")
+    if not re.fullmatch("[0-9a-f]{40}", head):
+        raise ValueError("Invalid Freeze revision")
+    report.revision = head
     if head == BASELINE:
         mode = "A"
         report.add("F1 HEAD", "PASS", f"== {BASELINE[:7]} (modo A)", head[:7])
@@ -762,13 +767,21 @@ def main() -> int:
     check_artifacts(report)
     check_fingerprint(report, args.skip_fingerprint)
 
+    # Bind the report to the checkout evaluated by F1, independently of the gate.
+    if not report.revision or git("rev-parse", "HEAD") != report.revision:
+        print("FREEZE CHECK FAILED", file=sys.stderr)
+        return 1
+
     # Check names are internal constants. Values and diagnostic text are private.
     rows = [{"check": row["check"], "status": row["status"]} for row in report.rows]
     for row in rows:
         print(row["status"], row["check"])
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
-        args.json.write_text(json.dumps({"checks": rows}) + "\n", encoding="utf-8")
+        args.json.write_text(
+            json.dumps({"sha": report.revision, "checks": rows}) + "\n",
+            encoding="utf-8",
+        )
     return 1 if report.failed else 0
 
 
