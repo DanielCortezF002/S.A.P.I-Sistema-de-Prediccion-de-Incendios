@@ -1,0 +1,25 @@
+name: Demo sintética local
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /demo_sintetica/
+            /tests/test_demo_sintetica.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -B -m unittest -v tests.test_demo_sintetica.DemoTests

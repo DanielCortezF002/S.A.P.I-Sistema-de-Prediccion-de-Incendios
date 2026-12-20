@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SAPI · Demostración sintética</title>
+  <link rel="stylesheet" href="/demo.css">
+  <script src="/demo.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Demostración sintética de priorización</h1>
+    <p>Ubicaciones y puntajes inventados. El índice indica prioridad relativa en el ejemplo. La demostración carece de inferencia y de validación científica.</p>
+    <p id="estado" role="status">Cargando el ejemplo local…</p>
+    <div class="columns">
+      <section aria-labelledby="top-title">
+        <h2 id="top-title">Top 5 del ejemplo</h2>
+        <table>
+          <thead><tr><th scope="col">Orden</th><th scope="col">Celda</th><th scope="col">Puesto visible</th><th scope="col">Índice</th></tr></thead>
+          <tbody id="top"></tbody>
+        </table>
+      </section>
+      <section aria-labelledby="grid-title">
+        <h2 id="grid-title">Grilla inventada</h2>
+        <div class="grid" id="grid"></div>
+        <p id="detalle" aria-live="polite">Selecciona una celda para ver su posición.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

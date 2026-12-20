@@ -1,405 +1,117 @@
-# S.A.P.I. — Sistema de Alerta y Predicción de Incendios Forestales
+# S.A.P.I. · Prototipo de priorización territorial
 
-<div align="center">
+Este prototipo académico permite estudiar cómo presentar prioridades territoriales y explicar su procedencia. Los objetivos de ingeniería son conservar el orden y los empates entre servicios, comprobar los contratos de intercambio y reproducir la demostración en un entorno local aislado.
 
-![Python](https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&logo=python&logoColor=white)
-![Modelo D](https://img.shields.io/badge/Modelo_D-HistGradientBoosting_(baseline)-FF6600?style=flat-square)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL_15-PostGIS-336791?style=flat-square&logo=postgresql&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-1.63-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
+S.A.P.I. explora cómo ordenar celdas de una grilla mediante insumos meteorológicos, satelitales y topográficos, y cómo mostrar el orden y su procedencia. Un puntaje expresa prioridad relativa entre celdas de una misma evaluación. Su lectura se limita a ese corte. El proyecto carece de evidencia para usar el puntaje como probabilidad de incendio, pronóstico de ignición o criterio de respuesta a emergencias.
 
-**Prototipo de software geoespacial basado en Machine Learning que ordena 50 celdas del corredor Viña del Mar – Quilpué (Región de Valparaíso, Chile) según su riesgo *relativo* de recibir una nueva detección satelital de anomalía térmica (NASA FIRMS) en las próximas 6 horas.**
+La demo sintética muestra el recorrido completo de una respuesta inventada desde el servidor HTTP local hasta la tabla y la grilla. El stack v2 documenta cómo el prototipo obtiene, valida y registra una evaluación del modelo.
 
-> El score del Modelo D es un **ranking relativo** entre las celdas de una misma evaluación: **no es una probabilidad calibrada de incendio** y el modelo no tiene validación científica (`scientific_model_validation = false`). Una detección FIRMS es una anomalía térmica observada por satélite, **no** un incendio confirmado en terreno. Ver [`docs/model_card_baseline.md`](docs/model_card_baseline.md).
+## Demo sintética autónoma
 
-[Ver demo](#-demo) · [Instalación rápida](#️-instalación) · [Documentación técnica](#-documentación) · [Resultados](#-resultados-obtenidos)
+Requiere Python 3.14 y un navegador. Python incluye el servidor HTTP de la demo en su biblioteca estándar. HTML, CSS y JavaScript dibujan la grilla y la tabla en el navegador sin instalar paquetes ni descargar recursos. Los cuatro archivos de la demo son `index.html`, `demo.css`, `demo.js` y `servidor.py`, todos en `demo_sintetica/`.
 
-</div>
+Desde la raíz del repositorio, iniciar el servidor. En Windows con el lanzador de Python:
 
----
-
-## ¿Qué es S.A.P.I.?
-
-Chile enfrenta cada verano una crisis de incendios forestales cuyo paradigma de respuesta sigue siendo **100% reactivo**: las alertas se activan cuando el fuego ya existe y es visible. En Valparaíso, la latencia entre el inicio real del foco y el despliegue de brigadas es de entre 20 y 60 minutos — tiempo más que suficiente para que un foco incipiente escale a megaincendio en su compleja red de quebradas.
-
-**S.A.P.I. busca desplazar ese eje.** En lugar de esperar a que el fuego sea visible, el prototipo ordena las celdas de la zona de estudio según su riesgo relativo de recibir una nueva detección satelital en las próximas horas (horizonte actual: 6 h), para apoyar la priorización preventiva. Es un prototipo académico exploratorio: no reemplaza los sistemas oficiales de alerta ni debe usarse para decisiones operacionales.
-
-```
-Paradigma actual:  Ignición → Detección visual → Confirmación → Despliegue (≥20 min tarde)
-S.A.P.I. (visión): Ranking relativo de riesgo → Priorización → Despliegue preventivo
+```powershell
+py -3.14 -B -m demo_sintetica.servidor --port 8765
 ```
 
----
+En un entorno con el ejecutable de Python 3.14 disponible con este nombre:
 
-## Arquitectura del Sistema
-
-La arquitectura objetivo de Sprint 2 está congelada en
-[`docs/architecture-stack-freeze-sprint2.md`](docs/architecture-stack-freeze-sprint2.md):
-
-```
-Streamlit (presentación) → Spring Boot (API pública, registro de ejecuciones)
-                         → FastAPI (servicio ML interno, Modelo D)
-                         → PostgreSQL/PostGIS (persistencia operacional v2)
+```sh
+python3.14 -B -m demo_sintetica.servidor --port 8765
 ```
 
-**Estado real al checkpoint de Sprint 2 (`cd6b58e`)** — se distingue lo
-implementado de lo planificado:
+Abrir `http://127.0.0.1:8765/` en el navegador. Si el puerto está ocupado, omitir `--port 8765` y usar el puerto que imprime el servidor. El proceso escucha solo en loopback y se detiene con `Ctrl+C`. La demo usa ubicaciones y valores inventados. Funciona sin base de datos, credenciales, mapas de terceros, modelos ni conexión a Internet.
 
-| Componente | Estado | Evidencia |
-|---|---|---|
-| Servicio ML FastAPI (`GET /health`, `POST /predict`) | Implementado (SAPI-55) | `services/ml_api/`, `tests/test_ml_api.py` |
-| Backend Spring Boot | `GET /health` (SAPI-54) y `GET /api/v1/ranking`, que consulta al servicio ML (SAPI-57, en revisión); registro de ejecuciones pendiente (SAPI-59) | `services/backend/` |
-| Contratos OpenAPI v0 | Definidos (SAPI-56) | `contracts/openapi/` |
-| Esquema PostgreSQL/PostGIS v2 | Migraciones V001–V003 definidas (SAPI-58); persistencia de resultados pendiente (SAPI-59) | `db/migration/`, `db/README.md` |
-| Streamlit | Implementado. El modo Prototipo consume `GET /api/v1/ranking` del backend (SAPI-61). El scoring en proceso queda solo en el modo legacy (`SAPI_UI_LEGACY_MODES=1`) | `app/` |
-| Docker Compose de la arquitectura v2 | Pendiente al checkpoint (SAPI-60); ver la nota bajo la tabla | `docker-compose.yml` |
-| Ruta legacy (RF/XGBoost, `src/modelo/`, `src/pipeline/`) | Conservada solo como histórico; no es la ruta activa del Modelo D | `docs/architecture-stack-freeze-sprint2.md` §1 |
+### Pruebas automáticas
 
-Desde SAPI-60, `docker compose up --build` levanta la arquitectura v2
-(Spring Boot, FastAPI y PostgreSQL/PostGIS v2); ver
-[Instalación](#opción-a--docker-compose-arquitectura-v2-sapi-60). Los
-servicios de Hito 1 quedan detrás de profiles de Compose.
+Desde la raíz, ejecutar `python -B -m unittest -v tests.test_demo_sintetica.DemoTests` con Python 3.14. En Windows se puede sustituir `python` por `py -3.14`. Las dos pruebas levantan su propio servidor en un puerto local disponible, verifican el orden, los empates y el Top 5, y comprueban que el servicio limite los recursos expuestos. El [flujo de la demo](.github/workflows/demo-sintetica.yml) ejecuta esa selección en solicitudes de incorporación o por activación manual. El flujo de la demo se ejecuta por separado.
 
-### Stack tecnológico
+**Antes de subir una rama o abrir una solicitud de incorporación**, tener en cuenta que la [CI heredada](.github/workflows/ci.yml) también se activa con cada `push` a cualquier rama y con `pull_request`, sin filtrar por ruta. Incluso un cambio limitado a la demo puede ejecutar inferencia y cargar evidencias como artefactos de GitHub Actions. Los seis trabajos intentan subir las evidencias disponibles aun si fallan pasos anteriores. Revisar la autorización para ejecutar el modelo y compartir registros y artefactos antes de enviar cambios. Las pruebas locales de la demo cubren únicamente el ejemplo sintético.
 
-| Capa | Tecnología (versiones fijadas) |
-|------|-----------|
-| Lenguaje / runtime ML | `Python 3.14.6`, `pandas 3.0.5`, `scikit-learn 1.9.0` |
-| Modelo | Modelo D: `HistGradientBoostingClassifier`, `class_weight="balanced"`, sin SMOTE |
-| Procesamiento espacial | `GeoPandas 1.1.4`, `rasterio 1.4.4` |
-| Servicio ML | `FastAPI 0.141.1` + `uvicorn 0.53.0` |
-| Backend | `Spring Boot 4.1.1` + `Java 21` |
-| Persistencia | `PostgreSQL 15` + `PostGIS 3.4` (imagen `postgis/postgis:15-3.4`) |
-| Visualización | `Streamlit 1.63.0` + `Folium 0.20.0` |
-| Contenerización | `Docker` + `Docker Compose` |
-| Calidad | `pytest` (gate de cobertura 80 %), `black`, `flake8` |
+### Comprobación reproducible
 
----
+Con el servidor activo, ejecutar en otra terminal PowerShell. Si se eligió otro puerto, ajustar `$base`.
 
-## Fuentes de Datos
+```powershell
+$base = 'http://127.0.0.1:8765'
+$ranking = Invoke-RestMethod -Uri "$base/api/demo/ranking"
+$cells = @($ranking.cells)
+$tie = @($cells | Where-Object { $_.tie_group_size -gt 1 })
 
-El sistema usa únicamente fuentes públicas y de acceso abierto:
+if ($ranking.scenario -ne 'simulacion' -or
+    $ranking.score_semantics -ne 'relative_rank' -or
+    $ranking.scientific_model_validation -ne $false -or
+    $cells.Count -ne 50 -or
+    @($cells.cell_id | Sort-Object -Unique).Count -ne 50 -or
+    @($cells.cell_id | Where-Object { $_ -notmatch '^SIM-\d{3}$' }).Count -ne 0 -or
+    (($cells | ForEach-Object { $_.rank }) -join ',') -ne ((1..50) -join ',') -or
+    $tie.Count -ne 2 -or
+    @($tie.display_rank | Sort-Object -Unique).Count -ne 1 -or
+    @($tie.score | Sort-Object -Unique).Count -ne 1) {
+    throw 'La respuesta de la demo no cumple el ejemplo sintético'
+}
 
-| Fuente | Datos usados por el Modelo D | Estado |
-|--------|----------------|------------|
-| **NASA FIRMS** (VIIRS) | Detecciones satelitales de anomalías térmicas (no confirman incendio en terreno); definen el target y el historial por celda | Integrada |
-| **Dirección Meteorológica de Chile (DMC)** | Temperatura, humedad relativa y viento de la estación regional 330007 (serie regional, no por celda) | Integrada |
-| **Copernicus DEM** (GLO-30 vía OpenTopography) | Elevación, pendiente y orientación por celda | Integrada |
-| **CONAF** | Historial de igniciones | **No integrada** (spike SAPI-49, fuera del alcance de Sprint 2) |
-
----
-
-## Resultados Obtenidos
-
-### Motor predictivo (Modelo D, baseline experimental)
-
-El modelo activo es el **Modelo D** (`HistGradientBoostingClassifier`,
-`prototype_model_d_v1`), documentado en
-[`docs/model_card_baseline.md`](docs/model_card_baseline.md) con validación
-temporal walk-forward causal. Sus métricas son **exploratorias**: se reportan
-por fold como métricas de ranking (PR-AUC, precision@k, recall@k) y no existe
-un umbral operacional validado. El clasificador XGBoost y el baseline Random
-Forest del pipeline de Hito 1 (`src/modelo/`) son legacy y no producen el
-ranking que muestra el prototipo.
-
-> ⚠️ **Nota histórica (2026-09-01):** los valores 71% / 78% / 0.83 que este README citó en el pasado eran valores de mock de `tests/test_pipeline.py` (commit `30c8a26`), sin una corrida real detrás. No deben citarse como resultados.
-
-### Rendimiento
-
-La latencia del sistema **todavía no está medida formalmente** (atributo de
-calidad QA-08 en `docs/atributos-calidad-hito1.md`: `NOT_MEASURED`). La única
-medición registrada es informal: `score_current_grid()` tarda ~14 s por
-evaluación completa en la máquina de desarrollo
-(`docs/architecture-stack-freeze-sprint2.md`, nota `ScoringInputs`). La
-medición formal de latencia por servicio está planificada para Sprint 2.
-
-### Suite de testing
-
-```
-pip install -r requirements-dev.txt
-pytest            # gate de cobertura: 80 % sobre app/ y src/ (pytest.ini)
+'Comprobación HTTP de la demo aprobada'
 ```
 
-Los conteos de tests y la cobertura de cada corte se registran como evidencia
-versionada (Hito 1: `artifacts/hito1/testing/`; Sprint 2: `artifacts/hito2/`),
-no en este README, para que no queden desactualizados.
+En el navegador, verificar que se vean 50 celdas y cinco filas, seleccionar una de las celdas empatadas y comprobar que el detalle muestra el puesto compartido. Repetir en una ventana de 390 px y otra de escritorio. En la pestaña Red con caché desactivada, recargar y comprobar que los recursos de la página provienen de loopback (`/`, `/demo.css`, `/demo.js` y `/api/demo/ranking`) y que la consola queda sin errores.
 
----
+## Arquitectura
 
-## Estructura del Repositorio
-
-```
-S.A.P.I-Sistema-de-Prediccion-de-Incendios/
-├── app/                 # Streamlit (presentación); vista Prototipo y Centro de Control
-├── services/
-│   ├── ml_api/          # Servicio ML FastAPI (SAPI-55): /health, /predict
-│   └── backend/         # Backend Spring Boot (SAPI-54, SAPI-57): /health, /api/v1/ranking
-├── contracts/openapi/   # Contratos OpenAPI v0 (SAPI-56)
-├── db/migration/        # Esquema PostgreSQL/PostGIS v2 (SAPI-58)
-├── src/
-│   ├── inference/       # Ruta activa del Modelo D (score_current_grid)
-│   ├── procesamiento/   # Features (FIRMS, DMC regional, DEM)
-│   ├── refresh/         # Refresco versionado FIRMS/DMC (SAPI-71)
-│   ├── geo/             # Grilla de 50 celdas (VP-001..VP-050)
-│   └── modelo/, pipeline/, query/   # Ruta legacy de Hito 1 (no activa)
-├── models/              # Artefacto congelado del Modelo D (.pkl + metadata)
-├── artifacts/           # Evidencia versionada (hito1/, hito2/)
-├── docs/                # Documentación técnica, freeze de arquitectura, model card
-├── scripts/             # Entrenamiento, verificación y utilidades
-├── tests/               # Suite pytest
-├── tools/, ops/         # Tooling de operación (puente n8n, refresco controlado)
-├── docker/initdb/       # Esquema legacy de Hito 1 (LEGACY_ONLY)
-├── docker-compose.yml
-└── Dockerfile.*         # analytics (legacy), web, ml-api, n8n-bridge
+```mermaid
+flowchart LR
+    subgraph demo["Demo sintética"]
+        browser["Navegador con grilla y tabla"]
+        local["Python estándar en loopback"]
+        browser -->|GET /api/demo/ranking| local
+    end
+    subgraph stack["Stack v2"]
+        ui["Streamlit y Folium"]
+        api["Spring Boot"]
+        ml["FastAPI y Modelo D"]
+        db["PostgreSQL con PostGIS"]
+        inputs["Meteorología, detecciones y topografía"]
+        ui -->|GET /api/v1/ranking| api
+        api -->|POST /predict| ml
+        ml -->|Fija y lee insumos| inputs
+        api -->|Valida y persiste| db
+    end
 ```
 
----
+| Componente | Responsabilidad y punto de entrada |
+| --- | --- |
+| Streamlit y Folium | Presentan tabla y mapa desde Python. La entrada es [app/app.py](app/app.py). El [cliente HTTP](app/utils/backend_client.py) conserva el orden y los metadatos entregados por el backend. |
+| Java 21 y Spring Boot | Separan el contrato de la aplicación y la persistencia del cálculo del modelo. El [backend](services/backend/) ofrece `GET /health` y `GET /api/v1/ranking`. Este último solicita la evaluación a ML, valida la respuesta y puede persistirla. |
+| FastAPI y scikit-learn | Encapsulan el servicio de inferencia y el artefacto congelado. [FastAPI](services/ml_api/main.py) ofrece `GET /health` y `POST /predict`. La hora de corte es opcional y el servicio obtiene las variables internamente. Las sondas `/health` no ejecutan el cálculo de ranking. |
+| PostgreSQL, PostGIS y Flyway | Registran ejecuciones y resultados junto a geometrías. Flyway aplica [V001 a V004](db/migration/) para habilitar PostGIS, crear el esquema, inicializar la grilla y registrar la procedencia FIRMS. |
+| OpenAPI y Docker Compose | OpenAPI describe las interfaces de [Spring](contracts/openapi/backend.v0.yaml) y [ML](contracts/openapi/ml-service.v0.yaml). [Compose](docker-compose.yml) coordina `db-v2`, `ml-api` y `backend`. El perfil `presentation` añade `web-v2`. |
 
-## Instalación
+El Compose base describe un entorno de referencia. Arrancarlo requiere Docker y Compose v2, las imágenes y dependencias fijadas y acceso autorizado al modelo, sus metadatos y los insumos esperados. Para verificar el stack, usar volúmenes nuevos y un doble HTTP con respuestas sintéticas. Comprobar los contratos, las migraciones, la persistencia y los errores en ese entorno. La demo autónoma cubre solo el flujo de su propia UI y API local. El overlay `docker-compose.operational.yml` y los perfiles `legacy` y `ops` tienen configuración propia.
 
-### Requisitos previos
+### Preparación del stack en un entorno autorizado
 
-- Opción A: solo Docker y Docker Compose v2 (`docker compose`). Las imágenes se
-  construyen dentro de Docker; no hace falta Python, Java ni Maven en el equipo.
-- Opción B: Python 3.14 y, para el backend, Java 21 (el wrapper `mvnw`
-  descarga Maven).
+Para desarrollo local, crear y activar un entorno virtual de Python 3.14 y ejecutar `python -m pip install -r requirements-dev.txt`. El backend requiere Java 21 y dispone de Maven Wrapper en `services/backend/`. El conjunto completo de pruebas tiene requisitos adicionales y puede invocar el modelo. Consultar [la CI del stack](.github/workflows/ci.yml) antes de elegir qué ejecutar.
 
-### Opción A — Docker Compose: arquitectura v2 (SAPI-60)
+En un proyecto Compose aislado con configuración y recursos autorizados, `docker compose --profile presentation config --quiet` valida la configuración sin imprimir sus valores ni iniciar servicios. Para levantar el stack con interfaz, el comando es `docker compose --profile presentation up --build web-v2`. Reservar el arranque para entornos habilitados para inferencia. La [consulta del último ranking](db/queries/latest_ranking.sql) permite revisar lo persistido. La demo sintética no necesita estos pasos.
 
-Levanta Spring Boot, el servicio ML FastAPI (Modelo D) y PostgreSQL/PostGIS v2
-con un solo comando:
+## Metodología y límites
 
-```bash
-git clone https://github.com/DanielCortezF002/S.A.P.I-Sistema-de-Prediccion-de-Incendios.git
-cd S.A.P.I-Sistema-de-Prediccion-de-Incendios
-docker compose up --build       # con -d --wait queda en segundo plano y espera a que todo esté healthy
-```
+El flujo del Modelo D usa variables disponibles hasta el corte `T`. Combina meteorología de una estación regional, características topográficas por celda y el historial de detecciones térmicas de NASA FIRMS. El objetivo definido para ese modelo es una detección válida en la celda dentro de las seis horas posteriores al corte. En una evaluación, la versión del modelo, la hora del corte y la huella del manifiesto de insumos permiten identificar cómo se obtuvo el orden. El contrato distingue la posición única y el puesto compartido por empate.
 
-No hace falta `.env` ni escribir contraseñas (SAPI-66.CA5). En el primer
-arranque `db-v2` genera una contraseña aleatoria para la base y la guarda en el
-volumen `sapi_v2_secrets` (archivo de solo lectura para la base y el backend);
-el backend la lee de ahí. No se imprime ni se versiona, y en los siguientes
-arranques se reutiliza. Si el volumen de la base existe pero falta su
-contraseña, `db-v2` se detiene con un mensaje en vez de inventar otra: los dos
-volúmenes se conservan o se eliminan juntos.
+Las detecciones satelitales indican anomalías térmicas. Su ausencia no acredita que una celda haya estado libre de incendios. Una estación regional tiene cobertura espacial limitada y la antigüedad de su lectura condiciona la interpretación. La reproducibilidad del flujo y los ensayos con datos sintéticos comprueban ingeniería. Las evaluaciones temporales con modelos reajustados por período caracterizan su propio protocolo y dejan pendiente una validación independiente del artefacto concreto servido.
 
-`.env` es opcional y nunca se versiona: sirve para mover puertos o para fijar
-`SAPI_DB_PASSWORD` antes del primer arranque. Un volumen creado con la
-contraseña de un `.env` anterior sigue funcionando si ese `.env` se conserva.
-**Si ya existe un `.env` de Hito 1** (por ejemplo con credenciales reales de
-NASA FIRMS u OpenTopography), no lo reemplaces: agrega solo los bloques que le
-falten de `.env.example`.
+Como trabajo futuro, definir la decisión que apoyaría el sistema y una referencia simple de comparación. Evaluar en un período o conjunto de episodios separado, con criterios predefinidos, análisis de incertidumbre y controles de cobertura espacial y temporal. Verificar por separado la utilidad del flujo para el usuario previsto.
 
-| Servicio | Dirección en el equipo | Health check |
-|---|---|---|
-| Backend Spring Boot | `http://localhost:8080` | `GET /health` → 200 `{"status":"UP"}` |
-| Servicio ML (FastAPI, Modelo D) | `http://localhost:8000` | `GET /health` → 200 `{"status":"ok", "model_version": ...}` |
-| PostgreSQL/PostGIS v2 | `localhost:5432` (base `sapi_v2`, usuario `sapi`) | `pg_isready` por TCP dentro del contenedor |
+## Referencias históricas
 
-`docker compose ps` muestra cada servicio como `healthy`. Los puertos se
-publican solo en `127.0.0.1`; si alguno está ocupado, cambiar
-`SAPI_BACKEND_PORT`, `SAPI_ML_PORT` o `SAPI_DB_PORT` en un `.env`.
-
-```bash
-curl http://localhost:8080/health
-curl http://localhost:8000/health
-curl http://localhost:8080/api/v1/ranking
-```
-
-`GET /api/v1/ranking` pide el ranking al servicio ML, lo valida y lo guarda en
-PostgreSQL (una fila en `ejecuciones` y 50 en `predicciones_celda`) antes de
-responder 200; repetir la misma evaluación no la duplica. El esquema lo crea
-Flyway al arrancar el backend, desde `db/migration` (V001–V003).
-
-**Modo de datos: reproducible (ADR-009).** El servicio ML puntúa con el
-Modelo D versionado y el snapshot real congelado de Hito 1
-(`artifacts/hito1/reproducibility`, incluido en la imagen). Por eso el
-ranking corresponde siempre a `forecast_time` 2026-09-01T00:00Z y es idéntico
-en cualquier equipo: no es una corrida diaria operacional. El score es un
-ranking relativo entre las 50 celdas (`score_semantics=relative_rank`,
-`scientific_model_validation=false`), no una probabilidad calibrada de
-incendio ni una alerta oficial.
-
-Último ranking persistido, con la consulta versionada
-`db/queries/latest_ranking.sql`:
-
-```bash
-docker compose exec -T db-v2 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < db/queries/latest_ranking.sql
-# Windows (PowerShell):
-# Get-Content db/queries/latest_ranking.sql | docker compose exec -T db-v2 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-```
-
-Detener y reiniciar:
-
-```bash
-docker compose down             # detiene y elimina todos los contenedores del proyecto (también los de Hito 1); los volúmenes quedan
-docker compose up -d --wait     # vuelve a levantar con los mismos datos
-```
-
-Para borrar **solo** la base v2 (se pierde la persistencia local de
-ejecuciones):
-
-```bash
-docker compose down
-docker volume ls --filter name=sapi_v2_pgdata   # nombre real: <proyecto>_sapi_v2_pgdata
-docker volume rm <proyecto>_sapi_v2_pgdata
-```
-
-`docker compose down -v` es un reset total: borra **todos** los volúmenes de
-`docker-compose.yml`, incluida la base legacy de Hito 1 (`sapi_pgdata`),
-aunque su profile no esté activo. Usarlo solo si también se quiere perder esa
-base.
-
-**Dashboard v2 (SAPI-61).** No forma parte de `docker compose up`. El profile
-`presentation` levanta Streamlit contra el backend ya definido:
-
-```bash
-docker compose --profile presentation up --build web-v2
-```
-
-Queda en `http://127.0.0.1:8501` y consulta `http://backend:8080/api/v1/ranking`.
-No activa el profile `legacy` ni ejecuta el Modelo D dentro de Streamlit.
-Desde el host, con el backend publicado en el 8080, basta
-`streamlit run app/app.py` (`SAPI_BACKEND_BASE_URL` default
-`http://localhost:8080`).
-
-**Servicios de Hito 1.** Quedan fuera de la arquitectura v2 con profiles de
-Compose y no se levantan por defecto: `legacy` (`db-postgis`,
-`analytics-backend`, `web-presentation`) y `ops` (`n8n-bridge`). Nombrar un
-servicio lo levanta junto con sus dependencias, por ejemplo
-`docker compose --profile legacy up --build web-presentation` para el
-dashboard Streamlit de Hito 1. Ese servicio no es la ruta v2: no recibe
-`SAPI_BACKEND_BASE_URL` y sigue dependiendo de `db-postgis`. `db-postgis`
-también publica el puerto 5432: para usar la base legacy y la v2 a la vez,
-cambiar `SAPI_DB_PORT`. `web-v2` publica `127.0.0.1:8501`; no levantarlo
-junto con `web-presentation`.
-
-### Opción B — Entorno local
-
-```bash
-git clone https://github.com/DanielCortezF002/S.A.P.I-Sistema-de-Prediccion-de-Incendios.git
-cd S.A.P.I-Sistema-de-Prediccion-de-Incendios
-
-python3.14 -m venv .venv
-source .venv/bin/activate        # Linux / macOS
-# .venv\Scripts\activate         # Windows
-
-pip install --upgrade pip
-pip install -r requirements-dev.txt   # incluye requirements.txt + herramientas de test
-
-pytest                                # gate de cobertura 80 % (pytest.ini)
-SAPI_REPRODUCIBILITY_MODE=1 streamlit run app/app.py
-```
-
-Servicios v2 por separado:
-
-```bash
-SAPI_REPRODUCIBILITY_MODE=1 uvicorn services.ml_api.main:app --port 8000   # servicio ML
-cd services/backend && ./mvnw verify                                        # backend: tests
-cd services/backend && ./mvnw spring-boot:run                               # backend en :8080
-curl http://localhost:8080/api/v1/ranking                                   # ranking vía backend
-```
-
-El backend se configura por variables de entorno (sin secretos):
-
-| Variable | Default | Uso |
-|---|---|---|
-| `SERVER_PORT` | `8080` | Puerto del backend |
-| `SAPI_ML_BASE_URL` | `http://localhost:8000` | URL del servicio ML |
-| `SAPI_ML_CONNECT_TIMEOUT` | `2s` | Timeout de conexión al servicio ML |
-| `SAPI_ML_READ_TIMEOUT` | `60s` | Plazo total para recibir la respuesta del servicio ML; debe superar la duración del scoring |
-
-Un timeout sin unidad se lee en segundos (`60` = 60 s).
-
-`GET /api/v1/ranking`:
-- acepta `forecast_time` en RFC 3339 con zona horaria; un `+` del offset va
-  codificado como `%2B`;
-- devuelve el ranking del servicio ML sin reordenarlo;
-- sus errores siguen `contracts/openapi/backend.v0.yaml` (422, 500, 502, 503,
-  504), y cada respuesta lleva `X-Request-Id`.
-
-Para logs en JSON, usar `LOGGING_STRUCTURED_FORMAT_CONSOLE=logstash`.
-
----
-
-## Demo
-
-En la versión objetivo, el sistema muestra un mapa de la zona de estudio
-donde cada celda se colorea según su posición en el **ranking relativo** de
-riesgo de la evaluación actual:
-
-- 🟢 **Verde** — Riesgo relativo bajo
-- 🟠 **Ámbar** — Riesgo relativo medio
-- 🔴 **Rojo** — Riesgo relativo alto
-
-La demo de esta entrega no cubre la región completa: son 50 celdas de
-0,0411° × 0,035° (≈3,8 × 3,9 km, ≈15 km² cada una) sobre el corredor
-Viña del Mar – Quilpué – Villa Alemana, definidas en `src/geo/grid.py`. Los
-documentos de Hito 1 que citan "~11,5 km²" se refieren a los círculos de
-visualización legacy, no a las celdas reales. Ver
-[`docs/alcance-prototipo.md`](docs/alcance-prototipo.md).
-
-El nivel medio era amarillo hasta la centralización de tokens de diseño. Se
-cambió a ámbar porque el amarillo daba 1,66:1 de contraste sobre el mapa base,
-por debajo del mínimo de 3:1 que WCAG 2.1 pide para un elemento gráfico: el
-relleno de una celda de riesgo medio era prácticamente invisible. La paleta
-completa vive en `app/theme/tokens.py` y sus umbrales los verifica
-`tests/test_theme.py`.
-
-Al seleccionar una celda, el analista ve su posición en el ranking, su score
-relativo (comparable solo con las demás celdas de la misma evaluación) y el
-contexto disponible: meteorología regional, topografía e historial de
-detecciones FIRMS. Las celdas empatadas comparten posición y el empate se
-muestra explícitamente.
-
----
-
-## Integración Continua
-
-El workflow `.github/workflows/ci.yml` define un job que ejecuta `black
---check`, `flake8` y `pytest` (gate de cobertura 80 %) sobre `push` y
-`pull_request` hacia `main` y `develop`. **A la fecha (2026-10-08) GitHub
-Actions no registra ninguna ejecución de este workflow**, y no existe despliegue
-automático. Su actualización y primera ejecución verificable es parte del
-Quality Gate W0 de Sprint 2 (`artifacts/hito2/`).
-
-### Estrategia de ramas
-
-| Rama | Propósito |
-|------|-----------|
-| `main` | Código integrado |
-| `develop` | Rama de integración histórica |
-| `feat/SAPI-XX-…`, `docs/…`, `chore/…` | Una rama por issue de Jira, integrada vía pull request |
-
----
-
-## Metodología
-
-El proyecto aplica de forma combinada:
-
-- **Scrum** para la gestión del proyecto, con seguimiento en Jira (proyecto `SAPI`)
-- **CRISP-DM** para el ciclo de vida del dato
-
----
-
-## Contexto Académico
-
-| Campo | Detalle |
-|-------|---------|
-| Institución | Universidad Andrés Bello — Facultad de Ingeniería |
-| Escuela | Ingeniería en Computación e Informática |
-| Asignatura | Portafolio de Proyectos (2026) |
-| Autor | Daniel Gonzalo Cortez Fierro |
-| Profesor Guía | Giannina Costa Lizama |
-
----
+- La [ficha del Modelo D](docs/model_card_baseline.md) explica el significado del ranking experimental y sus límites de validación. Los valores de la demo son inventados.
+- El [alcance del prototipo](docs/alcance-prototipo.md) distingue las funciones de la versión académica de las previstas en la arquitectura objetivo.
+- La [arquitectura congelada del Sprint 2](docs/architecture-stack-freeze-sprint2.md) registra las decisiones tecnológicas de esa etapa. Para verificar los servicios actuales, consultar el archivo Compose y los contratos enlazados arriba.
 
 ## Licencia
 
-Pendiente de definición: el repositorio todavía no incluye un archivo
-`LICENSE`.
+La licencia del repositorio está pendiente de definición. La disponibilidad pública del código por sí sola no acredita derechos de redistribución.
 
----
-
-<div align="center">
-<sub>Construido para desplazar el paradigma de la gestión reactiva de incendios hacia la prevención inteligente.</sub>
-</div>
+[Registro de cambios](CHANGELOG.md)
