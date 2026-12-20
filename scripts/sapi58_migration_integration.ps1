@@ -27,7 +27,9 @@ $user = "sapi58"
 $failures = New-Object System.Collections.Generic.List[string]
 $log = New-Object System.Collections.Generic.List[string]
 
-function Say([string]$msg) { $log.Add($msg); Write-Host $msg }
+function Say([string]$msg) {
+    if ($msg -cin @("PASS", "FAIL")) { $log.Add($msg); Write-Host $msg }
+}
 
 function Psql([string]$sql) {
     # Returns @{ code; out } ; -At for unaligned, tuples-only output.
@@ -37,7 +39,7 @@ function Psql([string]$sql) {
 }
 
 function Expect([string]$label, [bool]$ok, [string]$detail) {
-    if ($ok) { Say "PASS  $label  $detail" } else { Say "FAIL  $label  $detail"; $failures.Add($label) }
+    if ($ok) { Say "PASS" } else { Say "FAIL"; $failures.Add($label) }
 }
 
 function ExpectRejected([string]$label, [string]$sql, [string]$constraint) {
@@ -46,15 +48,16 @@ function ExpectRejected([string]$label, [string]$sql, [string]$constraint) {
     Expect $label $ok ("(rejected by " + $constraint + ")")
 }
 
-Say "SAPI-58 migration integration - $(Get-Date -Format o)"
-Say "image=$Image container=$name (no volume, no published port)"
-if ($env:DATABASE_URL) { Say "note: DATABASE_URL is set in this shell and is deliberately IGNORED" }
-Say ("migrations: " + (($migrations | ForEach-Object { $_.Name }) -join ", "))
-
 try {
-    & docker run -d --name $name --tmpfs /var/lib/postgresql/data `
-        -e POSTGRES_USER=$user -e POSTGRES_PASSWORD=sapi58-local-test -e POSTGRES_DB=$db `
-        $Image | Out-Null
+    $previous = [Environment]::GetEnvironmentVariable("POSTGRES_PASSWORD", "Process")
+    try {
+        $env:POSTGRES_PASSWORD = [guid]::NewGuid().ToString("N")
+        & docker run -d --name $name --tmpfs /var/lib/postgresql/data `
+            -e POSTGRES_USER=$user -e POSTGRES_PASSWORD -e POSTGRES_DB=$db `
+            $Image 2>&1 | Out-Null
+    } finally {
+        [Environment]::SetEnvironmentVariable("POSTGRES_PASSWORD", $previous, "Process")
+    }
     if ($LASTEXITCODE -ne 0) { throw "docker run failed" }
 
     # TCP readiness (127.0.0.1) avoids the image's temporary init server, which
@@ -69,10 +72,10 @@ try {
     if (-not $ready) { throw "PostGIS not ready" }
 
     foreach ($m in $migrations) {
-        & docker cp $m.FullName "${name}:/tmp/$($m.Name)" | Out-Null
+        & docker cp $m.FullName "${name}:/tmp/$($m.Name)" 2>&1 | Out-Null
         $out = & docker exec $name psql -X -v ON_ERROR_STOP=1 -U $user -d $db -h 127.0.0.1 -f "/tmp/$($m.Name)" 2>&1
         Expect ("apply " + $m.Name) ($LASTEXITCODE -eq 0) ""
-        if ($LASTEXITCODE -ne 0) { Say ($out | Out-String); throw "migration failed: $($m.Name)" }
+        if ($LASTEXITCODE -ne 0) { throw "migration failed: $($m.Name)" }
     }
 
     # --- Inspection -----------------------------------------------------------
@@ -131,16 +134,19 @@ try {
     Expect "cascade-delete" ($del.code -eq 0 -and $left -eq "0") "remaining=$left"
 }
 catch {
-    Say ("ERROR  " + $_.Exception.Message)
+    Say "FAIL"
     $failures.Add("exception")
 }
 finally {
     & docker rm -f $name 2>&1 | Out-Null
-    $gone = -not (& docker ps -a --filter "name=^/$name$" --format "{{.Names}}")
+    $gone = -not (& docker ps -a --filter "name=^/$name$" --format "{{.Names}}" 2>&1)
     Expect "container-removed" $gone $name
 }
 
 $result = if ($failures.Count -eq 0) { "PASS" } else { "FAIL (" + ($failures -join ", ") + ")" }
-Say "RESULT: SAPI-58 clean PostGIS migration integration $result"
-if ($LogPath) { $log | Out-File -FilePath $LogPath -Encoding utf8 }
+Say $(if ($failures.Count -eq 0) { "PASS" } else { "FAIL" })
+if ($LogPath) {
+    try { $log | Out-File -FilePath $LogPath -Encoding utf8 -ErrorAction Stop }
+    catch { Say "FAIL"; exit 1 }
+}
 if ($failures.Count -eq 0) { exit 0 } else { exit 1 }

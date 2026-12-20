@@ -3,8 +3,8 @@
 GitHub Actions es el gate PREFERIDO, no una dependencia dura. El fallback es
 equivalente porque CI y fallback invocan este mismo runner: mismas
 definiciones de job, mismos criterios PASS/FAIL y mismo formato de evidencia
-(`gate_summary.json` + un log por job). Las diferencias de plataforma quedan
-registradas en el bloque `environment` del resumen.
+(`gate_summary.json` + un log por job). En CI se exporta únicamente un resumen
+validado por trabajo con estados y contadores, sin mensajes del proceso.
 
 Jobs (se ejecutan siempre en este orden; `freeze` primero, con el árbol limpio):
 
@@ -46,12 +46,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import platform
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -100,6 +99,7 @@ V2_LINT_PATHS = (
     "tests/test_openapi_contracts.py",
     "tests/test_ml_api.py",
     "tests/test_merge_gate.py",
+    "tests/test_gate_publication.py",
     "tests/test_w0_host_checks.py",
     "tests/test_w0_host_checks_evidence.py",
     "scripts/compose_v2_preflight.py",
@@ -186,7 +186,7 @@ def ordered_jobs(requested: list[str]) -> list[str]:
         return list(JOBS)
     unknown = sorted(set(requested) - set(JOBS))
     if unknown:
-        raise SystemExit(f"jobs desconocidos: {', '.join(unknown)}")
+        raise SystemExit("job desconocido")
     return [job for job in JOBS if job in requested]
 
 
@@ -301,9 +301,8 @@ class JobRun:
         self.name = name
         self.cwd = cwd
         self.log_path = out_dir / f"{name}.txt"  # *.log está en .gitignore
-        self.commands: list[dict] = []
+        self.commands: list[str] = []
         self.details: dict = {}
-        self.started = time.monotonic()
         self.log_path.write_text(
             f"# {name} - {JOBS[name]['kind']}\n# utc={utc_now()}\n", encoding="utf-8"
         )
@@ -311,48 +310,54 @@ class JobRun:
     def run(self, command: list[str], cwd: Path | None = None, env=None) -> int:
         workdir = cwd or self.cwd
         with self.log_path.open("a", encoding="utf-8") as log:
-            log.write(f"\n$ {' '.join(command)}   (cwd={workdir})\n")
-            log.flush()
             try:
                 code = subprocess.run(
-                    command, cwd=workdir, stdout=log, stderr=subprocess.STDOUT, env=env
+                    command,
+                    cwd=workdir,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    env=env,
                 ).returncode
-            except FileNotFoundError as exc:
-                log.write(f"{exc}\n")
+            except OSError:
                 code = 127
-            log.write(f"exit={code}\n")
-        self.commands.append({"command": command, "cwd": str(workdir), "exit": code})
+            state = PASS if code == 0 else FAIL
+            log.write(f"step={len(self.commands) + 1} status={state}\n")
+        self.commands.append(state)
         return code
 
     def result(self, status: str) -> dict:
         return {
             "job": self.name,
-            "kind": JOBS[self.name]["kind"],
             "status": status,
-            "duration_s": round(time.monotonic() - self.started, 1),
-            "commands": self.commands,
-            "details": self.details,
-            "log": self.log_path.name,
+            "steps": list(self.commands),
         }
 
 
 def job_freeze(run: JobRun, out_dir: Path, allowed_tags: tuple[str, ...]) -> str:
-    json_path = out_dir / "freeze_check.json"
-    code = run.run(freeze_command(json_path, allowed_tags))
-    if not json_path.exists():
-        run.details["problems"] = [f"freeze_check sin JSON (exit {code})"]
-        return FAIL
-    status, problems = freeze_gate_status(json.loads(json_path.read_text("utf-8")))
-    run.details["problems"] = problems
-    return status if code == 0 or status == FAIL else FAIL
+    # A stale report can never satisfy this invocation.
+    with tempfile.TemporaryDirectory(dir=out_dir) as workspace:
+        json_path = Path(workspace) / "freeze_check.json"
+        code = run.run(freeze_command(json_path, allowed_tags))
+        if not json_path.is_file() or json_path.is_symlink():
+            return FAIL
+        report = json.loads(json_path.read_text("utf-8"))
+        status, _ = freeze_gate_status(report)
+        if status != PASS or code != 0:
+            return FAIL
+        if set(report) != {"checks"} or any(
+            set(row) != {"check", "status"}
+            or row["check"] not in MANDATORY_FREEZE_CHECKS
+            for row in report["checks"]
+        ):
+            return FAIL
+        return PASS
 
 
 def job_python(run: JobRun, out_dir: Path) -> str:
     py = sys.executable
     lint_black = run.run([py, "-m", "black", "--check", *V2_LINT_PATHS])
     lint_flake8 = run.run([py, "-m", "flake8", *FLAKE8_ARGS, *V2_LINT_PATHS])
-    junit = out_dir / "pytest-junit.xml"
-    tests = run.run([py, "-B", "-m", "pytest", "-q", f"--junitxml={junit}"])
+    tests = run.run([py, "-B", "-m", "pytest", "-q"])
     # Deuda legacy: informativa, no bloqueante (H11).
     legacy = subprocess.run(
         [py, "-m", "flake8", *FLAKE8_ARGS, *LEGACY_LINT_SCOPE],
@@ -377,15 +382,6 @@ def job_backend_unit(run: JobRun, out_dir: Path) -> str:
     else:
         command = ["sh", "mvnw", "-B", "verify", "-DskipITs"]
     code = run.run(command, cwd=backend)
-    reports = backend / "target" / "surefire-reports"
-    copied = []
-    if reports.is_dir():
-        target = out_dir / "backend-unit-surefire"
-        target.mkdir(exist_ok=True)
-        for xml in sorted(reports.glob("*.xml")):
-            shutil.copy2(xml, target / xml.name)
-            copied.append(xml.name)
-    run.details = {"surefire_reports": copied}
     return PASS if code == 0 else FAIL
 
 
@@ -429,46 +425,18 @@ def job_docker(run: JobRun, out_dir: Path) -> str:
         [*shell, HOST_CHECKS_SCRIPT, "-Check", checks, "-OutDir", str(checks_dir)]
     )
     summary = checks_dir / "summary.json"
-    if summary.exists():
-        run.details = json.loads(summary.read_text("utf-8-sig"))
+    if not summary.is_file() or summary.is_symlink():
+        return FAIL
+    evidence = json.loads(summary.read_text("utf-8-sig"))
+    checks = evidence.get("checks", [])
+    if (
+        evidence.get("overall") != PASS
+        or evidence.get("harness_evidence", {}).get("status") != PASS
+        or [row["check"] for row in checks] != list(JOBS[run.name]["checks"])
+        or any(row["status"] != PASS or row["failures"] for row in checks)
+    ):
+        return FAIL
     return PASS if code == 0 else FAIL
-
-
-def tool_version(command: list[str]) -> str:
-    try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
-        return "no disponible"
-    lines = [
-        line
-        for line in (result.stdout + result.stderr).splitlines()
-        if line.strip() and "JAVA_TOOL_OPTIONS" not in line
-    ]
-    return lines[0].strip() if lines else "no disponible"
-
-
-def environment(cwd: Path) -> dict:
-    try:
-        autocrlf = git("config", "--get", "core.autocrlf", cwd=cwd)
-    except subprocess.CalledProcessError:
-        autocrlf = "unset"
-    return {
-        "platform": platform.platform(),
-        "python": platform.python_version(),
-        "java": tool_version(["java", "-version"]),
-        "docker": tool_version(
-            ["docker", "version", "--format", "{{.Server.Version}}"]
-        ),
-        "git_core_autocrlf": autocrlf,
-        "github_actions": os.environ.get("GITHUB_ACTIONS") == "true",
-        "runner_os": os.environ.get("RUNNER_OS", ""),
-        "github_run_url": (
-            f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
-            f"/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-            if os.environ.get("GITHUB_RUN_ID")
-            else ""
-        ),
-    }
 
 
 def branch_name(cwd: Path) -> str:
@@ -486,12 +454,12 @@ def branch_name(cwd: Path) -> str:
 def run_jobs(jobs: list[str], out_dir: Path, cwd: Path, allowed_tags) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     sha = head_sha(cwd)
+    if not re.fullmatch("[0-9a-f]{40}", sha):
+        raise ValueError("invalid revision")
     summary = {
         "schema": "sapi-merge-gate-v1",
         "sha": sha,
-        "branch": branch_name(cwd),
         "started_utc": utc_now(),
-        "environment": environment(cwd),
         "jobs": [],
     }
     for name in jobs:
@@ -505,7 +473,13 @@ def run_jobs(jobs: list[str], out_dir: Path, cwd: Path, allowed_tags) -> dict:
             status = job_backend_unit(run, out_dir)
         else:
             status = job_docker(run, out_dir)
-        summary["jobs"].append(run.result(status))
+        result = run.result(status)
+        public_summary(name, result)
+        summary["jobs"].append(result)
+        if name == "python" and "legacy_flake8_violations_informative" in run.details:
+            summary["legacy_lint_count"] = run.details[
+                "legacy_flake8_violations_informative"
+            ]
         print(f"[{utc_now()}] {name}: {status}", flush=True)
     statuses = [job["status"] for job in summary["jobs"]]
     if FAIL in statuses:
@@ -528,11 +502,13 @@ def fresh_clone(sha: str, parent: Path) -> Path:
     subprocess.run(
         ["git", "clone", "--quiet", "--no-checkout", str(REPO_ROOT), str(target)],
         check=True,
+        capture_output=True,
     )
     subprocess.run(
         ["git", "-c", "advice.detachedHead=false", "checkout", "--quiet", sha],
         cwd=target,
         check=True,
+        capture_output=True,
     )
     origin = git("remote", "get-url", "origin")
     git("remote", "set-url", "origin", origin, cwd=target)
@@ -543,8 +519,75 @@ def exit_code(verdict: str) -> int:
     return {PASS: 0, FAIL: 1, NOT_VERIFIABLE: 2}[verdict]
 
 
+def public_summary(job: str, result: dict) -> dict:
+    """Build only from typed state, never from the contents of a directory."""
+    if (
+        job not in JOBS
+        or type(result) is not dict
+        or set(result) != {"job", "status", "steps"}
+    ):
+        raise ValueError("invalid evidence")
+    status, steps = result["status"], result["steps"]
+    if result["job"] != job or status not in (PASS, FAIL, NOT_VERIFIABLE):
+        raise ValueError("invalid job or status")
+    if type(steps) is not list or any(step not in (PASS, FAIL) for step in steps):
+        raise ValueError("invalid steps")
+    expected = 3 if job == "python" else 1
+    if status == NOT_VERIFIABLE:
+        if not JOBS[job]["docker"] or steps:
+            raise ValueError("invalid unavailable state")
+    elif len(steps) != expected or (status == PASS and FAIL in steps):
+        raise ValueError("inconsistent result")
+    return {
+        "schema": 1,
+        "job": job,
+        "status": status,
+        "passed_steps": steps.count(PASS),
+        "failed_steps": steps.count(FAIL),
+        "expected_steps": expected,
+        "steps": list(steps),
+    }
+
+
+def ci_gate(job: str) -> int:
+    # Never pass workflow output channels to child processes.
+    output = Path(os.environ.pop("GITHUB_OUTPUT"))
+    for key in ("GITHUB_ENV", "GITHUB_PATH", "GITHUB_STEP_SUMMARY", "GITHUB_STATE"):
+        os.environ.pop(key, None)
+    runner = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
+    if is_inside_repo(runner) or not output.is_file() or output.is_symlink():
+        raise ValueError("invalid runner")
+    with tempfile.TemporaryDirectory(dir=runner) as private:
+        summary = run_jobs([job], Path(private), REPO_ROOT, ALLOWED_TAGS)
+        fields = {"schema", "sha", "started_utc", "jobs", "finished_utc", "verdict"}
+        if job == "python" and "legacy_lint_count" in summary:
+            fields.add("legacy_lint_count")
+        if set(summary) != fields or summary["schema"] != "sapi-merge-gate-v1":
+            raise ValueError("invalid gate structure")
+        (result,) = summary["jobs"]
+        safe = public_summary(job, result)
+        if summary["verdict"] != safe["status"]:
+            raise ValueError("inconsistent verdict")
+    # Publish the locator only after validation and cleanup, including on FAIL.
+    directory = Path(tempfile.mkdtemp(prefix="sapi-public-", dir=runner))
+    path = directory / "summary.json"
+    payload = (json.dumps(safe, sort_keys=True) + "\n").encode("ascii")
+    with path.open("xb") as stream:
+        stream.write(payload)
+    if path.is_symlink() or path.stat().st_nlink != 1 or path.read_bytes() != payload:
+        raise ValueError("invalid summary")
+    with output.open("a", encoding="utf-8") as channel:
+        channel.write(f"summary_dir={directory.name}\n")
+    return exit_code(safe["status"])
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    class GateParser(argparse.ArgumentParser):
+        def error(self, message):
+            self.exit(2, "Invalid gate arguments\n")
+
+    parser = GateParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--ci-summary", action="store_true")
     parser.add_argument("--job", action="append", default=[], help="job o 'all'")
     parser.add_argument(
         "--out", type=Path, help="carpeta de evidencia (fuera del repo)"
@@ -561,6 +604,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="lista los jobs")
     args = parser.parse_args(argv)
 
+    if args.ci_summary:
+        if (
+            len(args.job) != 1
+            or args.job[0] not in JOBS
+            or any(
+                (
+                    args.out,
+                    args.allow_tag,
+                    args.fresh_clone,
+                    args.inherit,
+                    args.evidence_valid,
+                    args.list,
+                )
+            )
+        ):
+            raise ValueError("invalid gate selection")
+        return ci_gate(args.job[0])
+
     if args.list:
         for name, job in JOBS.items():
             print(f"{name:<26} docker={job['docker']!s:<5} {job['kind']}")
@@ -570,9 +631,9 @@ def main(argv: list[str] | None = None) -> int:
         changed = git("diff", "--name-only", f"{args.inherit}..HEAD").splitlines()
         violations = inherit_violations(changed, args.after_code_freeze)
         status = PASS if not violations else FAIL
-        print(f"INHERIT {status}: {args.inherit[:12]}..{head_sha()[:12]}")
+        print(f"INHERIT {status}")
         for path in violations:
-            print(f"  fuera de la herencia: {path}")
+            print("  cambio fuera de la herencia")
         return exit_code(status)
 
     if args.evidence_valid:
@@ -582,7 +643,7 @@ def main(argv: list[str] | None = None) -> int:
         ).splitlines()
         stale = {job: stale_evidence_paths(job, changed) for job in docker_jobs}
         for job, paths in stale.items():
-            print(f"{job}: {'CADUCA' if paths else 'VIGENTE'} {', '.join(paths)}")
+            print(f"{job}: {'CADUCA' if paths else 'VIGENTE'}")
         return 1 if any(stale.values()) else 0
 
     jobs = ordered_jobs(args.job or ["freeze", "python", "backend-unit"])
@@ -605,9 +666,13 @@ def main(argv: list[str] | None = None) -> int:
         return subprocess.run(command, cwd=clone, env=env).returncode
 
     summary = run_jobs(jobs, out_dir, REPO_ROOT, allowed_tags)
-    print(f"GATE {summary['verdict']} sha={summary['sha'][:12]} evidencia={out_dir}")
+    print(f"GATE {summary['verdict']} sha={summary['sha'][:12]}")
     return exit_code(summary["verdict"])
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:
+        print("GATE FAIL: incomplete evidence", file=sys.stderr)
+        sys.exit(1)
