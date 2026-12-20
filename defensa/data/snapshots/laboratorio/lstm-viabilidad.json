@@ -1,0 +1,56 @@
+{
+ "id": "lstm-viabilidad-sapi63",
+ "titulo": "LSTM · análisis de viabilidad (SAPI-63)",
+ "clase": "pendiente_validacion",
+ "fuente": {
+  "repo": "Proyecto SAPI (repo académico)",
+  "ruta": "reports/sapi63_lstm_viability_report.json",
+  "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957"
+ },
+ "sha256": "b9f75e03d9e5b0c9515bc3860fbb3a6a384f13ac2723aaf4e6b52e19dcd0731d",
+ "contrato": "lstm-viability@1.0.0",
+ "rotulo": "Análisis de viabilidad de datos para una LSTM; no hay modelo LSTM en esta plataforma.",
+ "campos_excluidos": [
+  {
+   "campo": "titulo",
+   "motivo": "no pedido por DEF-02 (pedido 4)"
+  },
+  {
+   "campo": "dataset",
+   "motivo": "no pedido por DEF-02 (pedido 4)"
+  },
+  {
+   "campo": "fold_summaries",
+   "motivo": "no pedido por DEF-02 (pedido 4)"
+  },
+  {
+   "campo": "estadisticas.* (resto)",
+   "motivo": "no pedido por DEF-02 (pedido 4)"
+  },
+  {
+   "campo": "conclusion.* salvo veredicto y aviso (incluye metricas_requeridas_si_se_entrena)",
+   "motivo": "no pedido por DEF-02 (pedido 4)"
+  }
+ ],
+ "transformaciones": [],
+ "valor": {
+  "sapi_issue": "SAPI-63",
+  "estadisticas": {
+   "n_positivos": 107,
+   "ratio_desbalance": "1:3390",
+   "n_folds_walk_forward": 49,
+   "folds_con_cero_positivos_test": 26,
+   "secuencias_validas_totales": 360695,
+   "shape_3d_secuencias": [
+    360695,
+    4,
+    31
+   ],
+   "positivos_en_secuencias_validas": 91
+  },
+  "conclusion": {
+   "veredicto": "INVIABLE con datos actuales (107 positivos flat, 91 en secuencias causales continuas; mayoria de celdas con <=2 eventos). Modelo D permanece baseline (ADR-006). Infraestructura de secuencias disponible.",
+   "aviso": "Score no es probabilidad calibrada. No generalizar sin evidencia."
+  }
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "id": "spread-fixture-layer",
+ "titulo": "SAPI Spread · capa sintética (formato base64 Uint8)",
+ "clase": "simulado",
+ "fuente": {
+  "repo": "sapi-defensa-2026",
+  "ruta": "tools/import/synthetic-spread.ts",
+  "sha_origen": "no-versionado"
+ },
+ "sha256": "7dfacc6683b74913e41a1463178a34bcadedec30631ead0d12a4f527b503952f",
+ "contrato": "sapi-spread-layer@1.0.0",
+ "rotulo": "SIMULADO · fixture de formato; no representa datos de SAPI Spread",
+ "valor": {
+  "id": "valor_sintetico",
+  "clase": "simulado",
+  "fuente": {
+   "repo": "sapi-defensa-2026",
+   "ruta": "tools/import/synthetic-spread.ts",
+   "sha_origen": "no-versionado"
+  },
+  "sha256": "7dfacc6683b74913e41a1463178a34bcadedec30631ead0d12a4f527b503952f",
+  "dtype": "uint8",
+  "nodata": 255,
+  "scale": 0.05,
+  "offset": 0,
+  "unidad": "fraccion",
+  "capa": "pre_incendio",
+  "nx": 4,
+  "ny": 3,
+  "encoding": "base64-le",
+  "data": "AAcOAf8PAgkQ/woR"
+ }
+}

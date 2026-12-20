@@ -1,0 +1,219 @@
+{
+ "manifest": "sapi-defensa-data",
+ "version": "1.0.0",
+ "nota": "Generado por tools/import (determinista). No contiene resultados de ML-01/02/03.",
+ "origen": {
+  "repo": "Proyecto SAPI (repo académico)",
+  "sha": "9e70867bc303e954f03f06964ba505bf839a7957",
+  "ref": "9e70867bc303e954f03f06964ba505bf839a7957"
+ },
+ "snapshots": [
+  {
+   "id": "estacion-330007-t",
+   "archivo": "data/snapshots/meteo/estacion-330007-t.json",
+   "sha256_archivo": "834837c1aefad28d0ad60c060bde660695ca56befa5e373bf2f99f24e4a585e7",
+   "clase": "real",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "artifacts/hito1/reproducibility/dmc/dmc_meteo_2026-09-01.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957"
+   },
+   "sha256": "69439eb14bdf6f8982ad1acdeeacb43a25e97eaba630c0b5dbe52613b5a207fd",
+   "contrato": "station-t@1.0.0"
+  },
+  {
+   "id": "sapi-risk-cells",
+   "archivo": "data/snapshots/risk/sapi-risk-cells.json",
+   "sha256_archivo": "4707db9b469dd320980e86583b7f98b1a5e10c70ef3b298d3df3b09dfd8810d5",
+   "clase": "real",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "src/geo/grid.py",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957"
+   },
+   "sha256": "f7535f0556a238bee21a65f4fa8edbf3b6a7f1fb72e5a3707f07dd7271a8c21b",
+   "contrato": "sapi-risk-cells@1.0.0"
+  },
+  {
+   "id": "modelo-d-metadata",
+   "archivo": "data/snapshots/modelo-d/metadata.json",
+   "sha256_archivo": "c48a3343bca8cec02fbd26a8ed87809db333fc1cfe7bcfd3f412271a8c304478",
+   "clase": "real",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "models/prototype_model_d_metadata.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957"
+   },
+   "sha256": "fc2c62341d821ddf2c4483050c917a2b2f0ab96607d134bb9ba05b7f82a07bd9",
+   "contrato": "prototype-model-d-metadata@1.0.0"
+  },
+  {
+   "id": "modelo-d-ranking-t",
+   "archivo": "data/snapshots/modelo-d/ranking-t.json",
+   "sha256_archivo": "dd7575634a8b89a858988a0cf19b25bb2ad21c095c5c1a46af3a2e11cc0c5c59",
+   "clase": "retrospectivo",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "artifacts/oc-e2e-20261024/ranking-response-01.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957"
+   },
+   "sha256": "2f904d24dd7ea5c92d79e1ee422f056a0df1978cf0f92d5f86a3431dc71f85eb",
+   "contrato": "sapi-ranking-t@1.0.0"
+  },
+  {
+   "id": "experimento-abcd-h6",
+   "archivo": "data/snapshots/laboratorio/experiment-abcd-h6.json",
+   "sha256_archivo": "2f2203c968956f2e26ef185f4cca58c6eaa318265956dc166505974dcd2bcc38",
+   "clase": "retrospectivo",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "reports/experiment_abcd_h6_results.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957"
+   },
+   "sha256": "4bbe4db0054c4c08c08c93cfc0253201475b2fab9562ec61ccd0acc8ae04f8cd",
+   "contrato": "experiment-abcd-h6@1.0.0"
+  },
+  {
+   "id": "lstm-viabilidad-sapi63",
+   "archivo": "data/snapshots/laboratorio/lstm-viabilidad.json",
+   "sha256_archivo": "84b0b7c97c852888a3ec95404fb1112b8f8879e3a4569491b2d181b70cbe6fdb",
+   "clase": "pendiente_validacion",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "reports/sapi63_lstm_viability_report.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957"
+   },
+   "sha256": "b9f75e03d9e5b0c9515bc3860fbb3a6a384f13ac2723aaf4e6b52e19dcd0731d",
+   "contrato": "lstm-viability@1.0.0"
+  },
+  {
+   "id": "metricas-xgboost",
+   "archivo": "data/snapshots/laboratorio/metrics-xgboost.json",
+   "sha256_archivo": "9fae358e7be94fc6634ee401117b4b68465f301a70abe7c89d30799b970aa7f0",
+   "clase": "pendiente_validacion",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "reports/metrics.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957"
+   },
+   "sha256": "abebcdf42ff49258161a094552a79648209e7d2f1cd14af3187100ab10421f80",
+   "contrato": "xgboost-metrics@1.0.0"
+  },
+  {
+   "id": "megaevento-2024-02-03",
+   "archivo": "data/snapshots/laboratorio/megaevento-2024-02-03.json",
+   "sha256_archivo": "e6e1caafb8468e40e5cf9a60f81551ceea79b2f35099350d4dd4c45831413e53",
+   "clase": "retrospectivo",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "reports/megaevento_2024-02-03_report.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957"
+   },
+   "sha256": "32e6eb1ee8e5239bb2972909918d50a930abd85ce198a4417ad31c5e586ed1f5",
+   "contrato": "megaevento@1.0.0"
+  },
+  {
+   "id": "spread-fixture-grid",
+   "archivo": "data/snapshots/spread-fixture/spread-fixture-grid.json",
+   "sha256_archivo": "9c42fc76eebf33ad250128cda42270b1a0bc1fdd9fcde4295fe25364c19a3c7f",
+   "clase": "simulado",
+   "fuente": {
+    "repo": "sapi-defensa-2026",
+    "ruta": "tools/import/synthetic-spread.ts",
+    "sha_origen": "no-versionado"
+   },
+   "sha256": "7dfacc6683b74913e41a1463178a34bcadedec30631ead0d12a4f527b503952f",
+   "contrato": "sapi-spread-grid@1.0.0"
+  },
+  {
+   "id": "spread-fixture-layer",
+   "archivo": "data/snapshots/spread-fixture/spread-fixture-layer.json",
+   "sha256_archivo": "b950fa8a468738dab990c9aebfe6a74aeda5409ec53d315aa4e747eecfdb926a",
+   "clase": "simulado",
+   "fuente": {
+    "repo": "sapi-defensa-2026",
+    "ruta": "tools/import/synthetic-spread.ts",
+    "sha_origen": "no-versionado"
+   },
+   "sha256": "7dfacc6683b74913e41a1463178a34bcadedec30631ead0d12a4f527b503952f",
+   "contrato": "sapi-spread-layer@1.0.0"
+  }
+ ],
+ "evidencias": [
+  {
+   "id": "modelo-d-metadata",
+   "titulo": "Metadatos del Modelo D (prototype_model_d_metadata.json)",
+   "ruta": "evidence/academico/models/prototype_model_d_metadata.json",
+   "sha256": "fc2c62341d821ddf2c4483050c917a2b2f0ab96607d134bb9ba05b7f82a07bd9",
+   "bytes": 2030,
+   "tipo": "json",
+   "clase": "real",
+   "fuente": {
+    "repo": "Proyecto SAPI (repo académico)",
+    "ruta": "models/prototype_model_d_metadata.json",
+    "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957"
+   },
+   "rotulo": "Prototipo exploratorio; ranking relativo, no probabilidad calibrada."
+  },
+  {
+   "id": "def02-sapi-risk-cells-v1-json",
+   "titulo": "Borrador DEF-02 del contrato de 50 celdas (JSON)",
+   "tipo": "json",
+   "clase": "real",
+   "fuente": {
+    "repo": "SAPI-COORDINACION/OUTBOX",
+    "ruta": "DEF-02-GEO/sapi_risk_cells_v1.json",
+    "sha_origen": "no-versionado"
+   },
+   "nota": "Insumo de DEF-02 copiado sin modificar.",
+   "ruta": "evidence/def02-geo/sapi_risk_cells_v1.json",
+   "sha256": "b94792829825a12b8eec19f269de6c04a9459cad6722e2cd686ad9239062c6a1",
+   "bytes": 10719
+  },
+  {
+   "id": "def02-sapi-risk-cells-v1-geojson",
+   "titulo": "Borrador DEF-02 del contrato de 50 celdas (GeoJSON)",
+   "tipo": "geojson",
+   "clase": "real",
+   "fuente": {
+    "repo": "SAPI-COORDINACION/OUTBOX",
+    "ruta": "DEF-02-GEO/sapi_risk_cells_v1.geojson",
+    "sha_origen": "no-versionado"
+   },
+   "nota": "Insumo de DEF-02 copiado sin modificar.",
+   "ruta": "evidence/def02-geo/sapi_risk_cells_v1.geojson",
+   "sha256": "ed8f4f51731167583a71c84155dbb5d664e4b5d4b040883df6538edaf2b7fe84",
+   "bytes": 16073
+  },
+  {
+   "id": "def02-verify-grid-contract-py",
+   "titulo": "Script DEF-02 de verificación independiente de la grilla",
+   "tipo": "python",
+   "clase": "real",
+   "fuente": {
+    "repo": "SAPI-COORDINACION/OUTBOX",
+    "ruta": "DEF-02-GEO/verify_grid_contract.py",
+    "sha_origen": "no-versionado"
+   },
+   "nota": "Insumo de DEF-02 copiado sin modificar.",
+   "ruta": "evidence/def02-geo/verify_grid_contract.py",
+   "sha256": "839fbef277057ba63eb51b43feb9a629d89bd35808e994ef3d77294d9d2144ae",
+   "bytes": 14775
+  },
+  {
+   "id": "def02-verify-grid-contract-txt",
+   "titulo": "Salida de verify_grid_contract.py (DEF-02)",
+   "tipo": "texto",
+   "clase": "real",
+   "fuente": {
+    "repo": "SAPI-COORDINACION/OUTBOX",
+    "ruta": "DEF-02-GEO/verify_grid_contract.txt",
+    "sha_origen": "no-versionado"
+   },
+   "nota": "Insumo de DEF-02 copiado sin modificar.",
+   "ruta": "evidence/def02-geo/verify_grid_contract.txt",
+   "sha256": "846f225464b73c842ed44c2759aca7c76123ff76aa3fc6e89d156a966ff4f4b6",
+   "bytes": 3278
+  }
+ ]
+}

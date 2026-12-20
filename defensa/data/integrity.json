@@ -1,0 +1,26 @@
+{
+ "version": "1.0.0",
+ "repo": "Proyecto SAPI (repo académico)",
+ "sha_origen": "9e70867bc303e954f03f06964ba505bf839a7957",
+ "ref_vigilada": "main",
+ "archivos": [
+  {
+   "ruta": "models/prototype_model_d.pkl",
+   "sha256": "ac017bef1f42a30ac74ba3e3787368c4418798b2d562adcfba01c923cff2173f",
+   "bytes": 67663,
+   "nota": "Modelo D congelado (prototipo exploratorio). Solo se verifica el hash; nunca se carga ni se ejecuta."
+  },
+  {
+   "ruta": "models/prototype_model_d_metadata.json",
+   "sha256": "fc2c62341d821ddf2c4483050c917a2b2f0ab96607d134bb9ba05b7f82a07bd9",
+   "bytes": 2030,
+   "nota": "Metadatos del Modelo D (DEF-00 §5.4.5)."
+  },
+  {
+   "ruta": "src/geo/grid.py",
+   "sha256": "f7535f0556a238bee21a65f4fa8edbf3b6a7f1fb72e5a3707f07dd7271a8c21b",
+   "bytes": 7106,
+   "nota": "Blob git (LF). Con checkout core.autocrlf=true el archivo en disco mide más y su sha256 es 2546361756d4506bd648419adc50bb6a249deeb076781af63ead6010dd07cb0a (valor que registró DEF-02)."
+  }
+ ]
+}

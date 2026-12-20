@@ -1,0 +1,28 @@
+{
+ "contract": "sapi-spread-grid",
+ "version": "1.0.0",
+ "dataset": "ml03_grid375_piloto_v2",
+ "estado": "EXPERIMENTAL · RETROSPECTIVO · no es salida del Modelo D",
+ "crs": "EPSG:32719",
+ "res_m": 375.0,
+ "nx": 141,
+ "ny": 122,
+ "transform_affine_abcdef": [
+  375.0,
+  0.0,
+  247125.0,
+  0.0,
+  -375.0,
+  6357750.0
+ ],
+ "origen": "esquina NO (x=247125, y=6357750); fila 0 al norte, columna 0 al oeste",
+ "cell_id": "G{row:03d}_{col:03d}",
+ "centro_celda_utm": "x = 247125 + (col+0.5)*375 ; y = 6357750 - (row+0.5)*375",
+ "separacion_grillas": "Grilla independiente de SAPI Risk (VP-001..VP-050). Sin tabla de correspondencia por instrucción del propietario: las dos grillas no se unen ni comparten valores; solo se permite superponer el contorno de las 50 celdas como referencia visual.",
+ "fuente_parquet_sha256": {
+  "ml03_grid375_pre.parquet": "1b5703a91c8175420ca0284895c90ddd257bcefb5c28bd2c330af3db67dc6fa8",
+  "ml03_grid375_passes_causal.parquet": "2f2cdab0ca5d0d23b164de1c253994ff8e605fbdbe366c7101aa369f57d49adc",
+  "ml03_grid375_validation_static.parquet": "8d6cc94532f5d5220cce905ee32f3dca67770c4a70f682a8ebcb421ede0fb408",
+  "ml03_grid375_validation_fireid.parquet": "fd717795adc56a76274cd47daa9cfa81334372d6220f35e105aeb2b8face9b57"
+ }
+}

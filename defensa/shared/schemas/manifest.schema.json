@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sapi-defensa.local/schemas/manifest.schema.json",
+  "title": "data/MANIFEST.json: inventario de snapshots y evidencias",
+  "type": "object",
+  "required": ["manifest", "version", "origen", "snapshots", "evidencias"],
+  "additionalProperties": false,
+  "properties": {
+    "manifest": { "const": "sapi-defensa-data" },
+    "version": { "type": "string" },
+    "nota": { "type": "string" },
+    "origen": {
+      "type": "object",
+      "required": ["repo", "sha"],
+      "additionalProperties": false,
+      "properties": {
+        "repo": { "type": "string" },
+        "sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "ref": { "type": "string" }
+      }
+    },
+    "snapshots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "archivo", "sha256_archivo", "clase", "fuente", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "archivo": { "type": "string", "pattern": "^data/snapshots/" },
+          "sha256_archivo": { "$ref": "snapshot.schema.json#/$defs/sha256" },
+          "clase": { "$ref": "snapshot.schema.json#/$defs/clase" },
+          "fuente": { "$ref": "snapshot.schema.json#/$defs/fuente" },
+          "sha256": { "$ref": "snapshot.schema.json#/$defs/sha256" },
+          "contrato": { "type": "string" }
+        }
+      }
+    },
+    "evidencias": { "type": "array", "items": { "$ref": "evidence.schema.json" } }
+  }
+}

@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sapi-defensa.local/schemas/dashboard-snapshots.schema.json",
+  "title": "Contratos de los snapshots del dashboard y del laboratorio (pedidos DEF-02-IMPL-F1 §1–6)",
+  "description": "Estructuralmente iguales a los tipos de apps/dashboard/contracts.ts (RankingContract, StationContract, ExperimentContract, LstmViabilityContract, XgboostMetricsContract, MegaeventoContract). Solo los campos pedidos: additionalProperties false.",
+  "$defs": {
+    "ranking": {
+      "type": "object",
+      "required": ["schema_version", "model_version", "forecast_time", "inputs_fingerprint", "score_semantics", "horizon_hours", "disclaimer", "station_id", "station_name", "weather_timestamp", "cells"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": { "type": "string" },
+        "model_version": { "type": "string" },
+        "forecast_time": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+        "inputs_fingerprint": { "type": "string" },
+        "score_semantics": { "const": "relative_rank" },
+        "horizon_hours": { "type": "number" },
+        "disclaimer": { "type": "string", "minLength": 1 },
+        "station_id": { "type": "string" },
+        "station_name": { "type": "string" },
+        "weather_timestamp": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+        "cells": {
+          "type": "array",
+          "minItems": 50,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": ["cell_id", "score", "rank", "display_rank", "tie_group_size"],
+            "additionalProperties": false,
+            "properties": {
+              "cell_id": { "type": "string", "pattern": "^VP-0[0-5][0-9]$" },
+              "score": { "type": "number" },
+              "rank": { "type": "integer", "minimum": 1, "maximum": 50 },
+              "display_rank": { "type": "integer", "minimum": 1, "maximum": 50 },
+              "tie_group_size": { "type": "integer", "minimum": 1, "maximum": 50 }
+            }
+          }
+        }
+      }
+    },
+    "station": {
+      "type": "object",
+      "required": ["station_id", "station_name", "lon", "lat", "altura_m", "momento_utc", "temperatura_c", "humedad_relativa_pct", "viento_valor", "viento_unidad", "direccion_viento_deg"],
+      "additionalProperties": false,
+      "properties": {
+        "station_id": { "type": "string" },
+        "station_name": { "type": "string" },
+        "lon": { "type": "number", "minimum": -180, "maximum": 180 },
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "altura_m": { "type": "number" },
+        "momento_utc": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+        "temperatura_c": { "type": ["number", "null"] },
+        "humedad_relativa_pct": { "type": ["number", "null"] },
+        "viento_valor": { "type": ["number", "null"] },
+        "viento_unidad": { "type": "string", "minLength": 1 },
+        "direccion_viento_deg": { "type": ["number", "null"] }
+      }
+    },
+    "metricas": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pr_auc": { "type": "number" },
+        "roc_auc": { "type": "number" },
+        "recall@5": { "type": "number" },
+        "precision@5": { "type": "number" },
+        "n_test": { "type": "integer" },
+        "n_positivos_test_filas": { "type": "integer" },
+        "error": { "type": "string" }
+      },
+      "oneOf": [
+        { "required": ["error"] },
+        { "required": ["pr_auc", "roc_auc", "recall@5", "n_test", "n_positivos_test_filas"], "not": { "required": ["error"] } }
+      ]
+    },
+    "experiment": {
+      "type": "object",
+      "required": ["AVISO", "horizon_hours", "folds"],
+      "additionalProperties": false,
+      "properties": {
+        "AVISO": { "type": "string", "minLength": 1 },
+        "horizon_hours": { "type": "number" },
+        "folds": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["fold", "test_bloque", "train_bloques", "n_train", "n_test", "n_positivos_train_filas", "n_positivos_test_filas", "resultados"],
+            "additionalProperties": false,
+            "properties": {
+              "fold": { "type": "integer" },
+              "test_bloque": { "type": "string" },
+              "train_bloques": { "type": "array", "items": { "type": "string" } },
+              "n_train": { "type": "integer" },
+              "n_test": { "type": "integer" },
+              "n_positivos_train_filas": { "type": "integer" },
+              "n_positivos_test_filas": { "type": "integer" },
+              "resultados": {
+                "type": "object",
+                "required": ["fila"],
+                "additionalProperties": false,
+                "properties": {
+                  "fila": {
+                    "type": "object",
+                    "propertyNames": {
+                      "enum": ["modelo_A", "modelo_B", "modelo_C", "modelo_D", "baseline_azar", "baseline_prevalencia", "baseline_historial_crudo_sin_entrenar"]
+                    },
+                    "additionalProperties": { "$ref": "#/$defs/metricas" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "lstm": {
+      "type": "object",
+      "required": ["sapi_issue", "estadisticas", "conclusion"],
+      "additionalProperties": false,
+      "properties": {
+        "sapi_issue": { "type": "string" },
+        "estadisticas": {
+          "type": "object",
+          "required": ["n_positivos", "ratio_desbalance", "n_folds_walk_forward", "folds_con_cero_positivos_test", "secuencias_validas_totales", "shape_3d_secuencias", "positivos_en_secuencias_validas"],
+          "additionalProperties": false,
+          "properties": {
+            "n_positivos": { "type": "integer" },
+            "ratio_desbalance": { "type": "string" },
+            "n_folds_walk_forward": { "type": "integer" },
+            "folds_con_cero_positivos_test": { "type": "integer" },
+            "secuencias_validas_totales": { "type": "integer" },
+            "shape_3d_secuencias": { "type": "array", "items": { "type": "integer" } },
+            "positivos_en_secuencias_validas": { "type": "integer" }
+          }
+        },
+        "conclusion": {
+          "type": "object",
+          "required": ["veredicto", "aviso"],
+          "additionalProperties": false,
+          "properties": { "veredicto": { "type": "string" }, "aviso": { "type": "string" } }
+        }
+      }
+    },
+    "xgboost": {
+      "type": "object",
+      "required": ["xgboost", "baseline", "_nota"],
+      "additionalProperties": false,
+      "properties": {
+        "xgboost": {
+          "type": "object",
+          "required": ["recall", "auc_roc"],
+          "additionalProperties": false,
+          "properties": { "recall": { "type": ["number", "null"] }, "auc_roc": { "type": ["number", "null"] } }
+        },
+        "baseline": {
+          "type": "object",
+          "required": ["recall"],
+          "additionalProperties": false,
+          "properties": { "recall": { "type": ["number", "null"] } }
+        },
+        "_nota": { "type": "string", "minLength": 1 }
+      }
+    },
+    "megaevento": {
+      "type": "object",
+      "required": ["fecha", "n_detecciones_firms", "primera_deteccion", "ultima_deteccion", "celdas_afectadas", "n_celdas_afectadas", "n_raw_episodes", "n_positive_rows_ese_dia", "n_positive_rows_mes_completo", "n_positive_rows_dataset_completo", "fraccion_del_mes", "fraccion_del_dataset_completo", "conclusion"],
+      "additionalProperties": false,
+      "properties": {
+        "fecha": { "type": "string" },
+        "n_detecciones_firms": { "type": "integer" },
+        "primera_deteccion": { "type": "string" },
+        "ultima_deteccion": { "type": "string" },
+        "celdas_afectadas": { "type": "array", "items": { "type": "string", "pattern": "^VP-0[0-5][0-9]$" } },
+        "n_celdas_afectadas": { "type": "integer" },
+        "n_raw_episodes": { "type": "integer" },
+        "n_positive_rows_ese_dia": { "type": "integer" },
+        "n_positive_rows_mes_completo": { "type": "integer" },
+        "n_positive_rows_dataset_completo": { "type": "integer" },
+        "fraccion_del_mes": { "type": "number" },
+        "fraccion_del_dataset_completo": { "type": "number" },
+        "conclusion": { "type": "string" }
+      }
+    }
+  }
+}

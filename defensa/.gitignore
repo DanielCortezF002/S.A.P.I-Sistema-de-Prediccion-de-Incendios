@@ -1,0 +1,18 @@
+node_modules/
+.next/
+out/
+dist/
+.env
+.env.*
+.vercel/
+coverage/
+playwright-report/
+test-results/
+*.log
+tmp/
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Capturas del monitor: se generan desde el build del SHA entregado y se guardan fuera del repositorio.
+evidence/monitor/capturas-op13/
+evidence/monitor/capturas-op14/

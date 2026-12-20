@@ -1,0 +1,41 @@
+/* Tokens SAPI (grafito / azul petróleo / cian / naranja). Valores = tokens.ts (verificado por test). */
+:root {
+  --color-pizarra: #1B2430;
+  --color-grafito: #0D1218;
+  --color-superficie: #18212C;
+  --color-petroleo: #0F3547;
+  --color-curvas: #3A4A5C;
+  --color-texto: #EEF2F5;
+  --color-ambar: #F2B544;
+  --color-cian: #7FD1E0;
+  --color-naranja: #FF7A29;
+  --color-naranjaSuave: #FFB26B;
+  --color-exito: #6FD598;
+
+  --font-sans: system-ui, "Segoe UI", "IBM Plex Sans", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "IBM Plex Mono", Menlo, monospace;
+
+  /* Escala 16:9: 1 --u = 1/100 del ancho del marco (mín. legible en proyector) */
+  --u: min(1vw, 1.7778vh);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 40px;
+  --space-6: 56px;
+  --radius: 8px;
+  --radius-sm: 4px;
+  --shadow-panel: 0 10px 28px rgb(0 0 0 / 0.35);
+  --focus: 3px solid var(--color-naranjaSuave);
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-ms: 0ms;
+  }
+}

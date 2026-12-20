@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sapi-defensa.local/schemas/ledger.schema.json",
+  "title": "Ledger de afirmaciones (patrón ExpoSmart claims → facts)",
+  "description": "Cada afirmación visible (claim) se apoya en hechos (facts) con fuente. La presentación solo muestra claims VERIFICADO; un claim VERIFICADO exige que todos sus facts estén VERIFICADO (regla comprobada por tools/check-data.ts).",
+  "type": "object",
+  "required": ["version", "facts", "claims"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "string" },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "enunciado", "fuente", "estado"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^F-[A-Z0-9-]+$" },
+          "enunciado": { "type": "string", "minLength": 1 },
+          "valor": { "type": ["string", "number", "boolean"] },
+          "unidad": { "type": "string" },
+          "fuente": { "$ref": "snapshot.schema.json#/$defs/fuente" },
+          "snapshot": { "description": "id de snapshot o evidencia en data/MANIFEST.json", "type": "string" },
+          "estado": { "$ref": "#/$defs/estado" },
+          "nota": { "type": "string" }
+        }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "texto", "facts", "estado"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^C-[A-Z0-9-]+$" },
+          "texto": { "type": "string", "minLength": 1 },
+          "facts": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^F-[A-Z0-9-]+$" } },
+          "estado": { "$ref": "#/$defs/estado" },
+          "uso": { "type": "array", "items": { "type": "string", "enum": ["presentacion", "dashboard", "laboratorio", "evidencias"] } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "estado": { "type": "string", "enum": ["VERIFICADO", "PENDIENTE"] }
+  }
+}

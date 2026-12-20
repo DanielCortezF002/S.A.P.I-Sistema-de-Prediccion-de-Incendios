@@ -1,0 +1,25 @@
+{
+  "titulo": "Cartografía base Valparaíso — OpenStreetMap",
+  "licencia": "ODbL 1.0 — © colaboradores de OpenStreetMap (https://www.openstreetmap.org/copyright)",
+  "fuente": "https://overpass-api.de/api/interpreter",
+  "consulta": "[out:json][timeout:120];\n(\n  way[\"natural\"=\"coastline\"](-33.19,-71.68,-32.92,-71.1);\n  way[\"highway\"~\"^(motorway|trunk|primary|secondary|tertiary)$\"](-33.19,-71.68,-32.92,-71.1);\n  way[\"landuse\"~\"^(residential|industrial|commercial)$\"](-33.19,-71.68,-32.92,-71.1);\n  way[\"natural\"=\"water\"](-33.19,-71.68,-32.92,-71.1);\n  node[\"place\"~\"^(city|town|village|suburb)$\"](-33.19,-71.68,-32.92,-71.1);\n);\nout geom tags;",
+  "osm_base": "2026-12-04T18:57:36Z",
+  "descargado_utc": "2026-12-04T18:59:35.902Z",
+  "bbox_swne": [
+    -33.19,
+    -71.68,
+    -32.92,
+    -71.1
+  ],
+  "simplificacion": "Douglas-Peucker 0.00008° y coordenadas a 5 decimales",
+  "conteo": {
+    "place": 33,
+    "road": 5877,
+    "urban": 2217,
+    "water": 217,
+    "coastline": 71
+  },
+  "bytes": 1778085,
+  "sha256": "5af837839bfb658ecb1b1a4d7b62ee9159bd77d33d9639a30d9c949bab79133d",
+  "uso": "Solo fondo cartográfico. No contiene detecciones, incendios ni resultados de modelos."
+}

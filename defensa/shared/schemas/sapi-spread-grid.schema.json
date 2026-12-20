@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sapi-defensa.local/schemas/sapi-spread-grid.schema.json",
+  "title": "Contrato sapi-spread-grid (DEF-02 §4) · EXPERIMENTAL — pendiente de confirmación de ML-03",
+  "description": "Grilla experimental de 375 m (EPSG:32719) de ML-03. EXPERIMENTAL · RETROSPECTIVO · no es salida del Modelo D. Independiente de SAPI Risk: sin tabla de correspondencia Spread→VP (decisión del propietario). El objeto raíz coincide con sapi_spread_grid_contract.json de ML-03; $defs.grid y $defs.layer son el formato de entrega a la app.",
+  "x-estado": "experimental",
+  "type": "object",
+  "required": ["contract", "version", "dataset", "estado", "crs", "res_m", "nx", "ny", "transform_affine_abcdef", "cell_id"],
+  "properties": {
+    "contract": { "const": "sapi-spread-grid" },
+    "version": { "type": "string", "pattern": "^1\\.[0-9]+\\.[0-9]+$" },
+    "dataset": { "type": "string", "pattern": "^ml03_grid375_" },
+    "estado": { "type": "string", "pattern": "EXPERIMENTAL" },
+    "crs": { "const": "EPSG:32719" },
+    "res_m": { "type": "number", "exclusiveMinimum": 0 },
+    "nx": { "type": "integer", "minimum": 1 },
+    "ny": { "type": "integer", "minimum": 1 },
+    "transform_affine_abcdef": { "$ref": "#/$defs/affine" },
+    "origen": { "type": "string" },
+    "cell_id": { "const": "G{row:03d}_{col:03d}" },
+    "centro_celda_utm": { "type": "string" },
+    "separacion_grillas": { "type": "string" },
+    "fuente_parquet_sha256": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+    }
+  },
+  "$defs": {
+    "affine": {
+      "description": "[a, b, c, d, e, f]: x = a*col + b*row + c ; y = d*col + e*row + f (origen en la esquina NO, fila 0 al norte)",
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 6,
+      "maxItems": 6
+    },
+    "grid": {
+      "title": "grid.json entregado a la app (malla de esquinas lon/lat precomputada; el navegador no necesita proj4)",
+      "type": "object",
+      "required": ["grid", "contract_version", "estado", "crs_origen", "nx", "ny", "transform", "cell_id", "corners_lonlat"],
+      "additionalProperties": false,
+      "properties": {
+        "grid": { "const": "sapi-spread" },
+        "contract_version": { "type": "string" },
+        "dataset": { "type": "string" },
+        "estado": { "type": "string", "pattern": "EXPERIMENTAL" },
+        "crs_origen": { "const": "EPSG:32719" },
+        "nx": { "type": "integer", "minimum": 1 },
+        "ny": { "type": "integer", "minimum": 1 },
+        "transform": { "$ref": "#/$defs/affine" },
+        "cell_id": { "const": "G{row:03d}_{col:03d}" },
+        "corners_lonlat": {
+          "description": "(ny+1)*(nx+1) esquinas [lon, lat] aplanadas por filas desde el NO; 6 decimales",
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 8
+        }
+      }
+    },
+    "layer": {
+      "title": "Capa o paso Spread: encabezado + valores enteros en base64 (little-endian)",
+      "type": "object",
+      "required": ["id", "clase", "fuente", "sha256", "dtype", "nodata", "scale", "offset", "unidad", "capa", "nx", "ny", "encoding", "data"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "clase": { "$ref": "snapshot.schema.json#/$defs/clase" },
+        "fuente": { "$ref": "snapshot.schema.json#/$defs/fuente" },
+        "sha256": { "$ref": "snapshot.schema.json#/$defs/sha256" },
+        "dtype": { "enum": ["uint8", "uint16"] },
+        "nodata": { "type": "integer", "minimum": 0 },
+        "scale": { "type": "number", "exclusiveMinimum": 0 },
+        "offset": { "type": "number" },
+        "unidad": { "type": "string" },
+        "capa": {
+          "description": "Clase temporal: columnas posteriores al evento solo en validacion_posterior",
+          "enum": ["pre_incendio", "dinamica_causal", "validacion_posterior"]
+        },
+        "t_utc": { "type": "string" },
+        "nx": { "type": "integer", "minimum": 1 },
+        "ny": { "type": "integer", "minimum": 1 },
+        "encoding": { "const": "base64-le" },
+        "data": { "type": "string", "contentEncoding": "base64" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "id": { "type": "string", "pattern": "(_VALIDACION$|^s2_nbr_post_20240212$|^s2_dnbr$)" } },
+            "required": ["id"]
+          },
+          "then": { "properties": { "capa": { "const": "validacion_posterior" } } }
+        }
+      ]
+    }
+  }
+}

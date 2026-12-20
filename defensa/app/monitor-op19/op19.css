@@ -1,0 +1,24 @@
+.op19-h6 { position: absolute; z-index: 8; top: 42px; right: 14px; width: min(285px, 40%); max-height: calc(100% - 54px); overflow: auto; border: 1px solid #725599; border-left: 3px solid #c9a5fb; background: #20192c; padding: 9px 11px; border-radius: 6px; font-size: 12.5px; line-height: 1.3; }
+.op19-h6 h2 { margin: 0 0 5px; color: #e8d7ff; font-size: 15px; }
+.op19-h6 label { display: flex; align-items: center; gap: 5px; }
+.op19-h6 input { accent-color: #b684ee; }
+.op19-h6 p { margin: 5px 0; }
+.op19-limit { margin: 7px 0; padding-left: 15px; color: #e6dcf3; }
+.op19-limit li + li { margin-top: 2px; }
+.op19-groups { margin: 3px 0; padding: 0; max-height: 82px; overflow: auto; list-style: none; }
+.op19-groups i { margin-right: 5px; }
+.op19-groups b { color: #eee0fc; }
+.mon--op19 .mon-pausa { width: min(460px, 52%); }
+.mon--op19 .mon-pausa__ev h4 { font-size: 16px; }
+.mon--op19 .mon-guia .mon-pausa__ev p { line-height: 1.4; }
+.mon--op19 .mon-pausa__fuente a { color: #a7e0f5; }
+.mon--op19 .mon-pausa__nav button:disabled { opacity: 0.4; cursor: default; }
+@media (min-height: 900px) {
+  .mon.mon.mon--op19 .mon-rosa:not(.mon-rosa--grande) { max-height: min(218px, calc(100% - 40px)); }
+  .mon.mon.mon--op19 .mon-rosa--grande { right: min(315px, 42%); }
+}
+@media (max-height: 899px) {
+  .op19-h6 { width: min(234px, 36%); font-size: 11px; }
+  .op19-groups { max-height: 64px; }
+  .mon--op19 .mon-rosa:not(.mon-rosa--grande) { right: auto; left: 64px; }
+}

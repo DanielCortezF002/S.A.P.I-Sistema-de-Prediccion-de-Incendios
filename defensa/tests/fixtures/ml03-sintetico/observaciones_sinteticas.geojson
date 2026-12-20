@@ -1,0 +1,1 @@
+{"type":"FeatureCollection","name":"observaciones_sinteticas","features":[{"type":"Feature","properties":{"id":"obs_1","clase":"simulado","fuente":"fixture sintético"},"geometry":{"type":"Point","coordinates":[-71.5,-33.0]}},{"type":"Feature","properties":{"id":"obs_2","clase":"simulado","fuente":"fixture sintético"},"geometry":{"type":"Point","coordinates":[-71.4,-33.05]}}]}

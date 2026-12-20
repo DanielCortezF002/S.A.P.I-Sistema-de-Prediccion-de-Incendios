@@ -1,0 +1,11 @@
+{
+ "snapshot": "fixture-sintetico-formato-ml03",
+ "estado": "FIXTURE SINTÉTICO para probar tools/import. Mismo formato que OUTBOX/ML-03-SNAPSHOT-GEO-DEF02; valores inventados, sin significado.",
+ "capas": {
+  "observaciones_sinteticas.geojson": { "clase": "simulado" },
+  "sapi_spread_grid_contract.json": { "clase": "retrospectivo" },
+  "spread_pre_incendio.csv": { "clase": "simulado", "clase_temporal": "PRE_INCENDIO" },
+  "spread_validacion_posterior.csv": { "clase": "simulado", "clase_temporal": "VALIDACION_POSTERIOR" },
+  "spread_pasos_activos.csv": { "clase": "simulado", "clase_temporal": "DINAMICA_CAUSAL" }
+ }
+}

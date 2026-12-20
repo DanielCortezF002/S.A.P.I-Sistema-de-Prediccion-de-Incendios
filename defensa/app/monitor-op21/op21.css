@@ -1,0 +1,39 @@
+.mon--op21 .op20-carril--evento { inset: 12px 12px 12px 52px; height: auto; }
+.mon--op21 .op20-carril--evento .op20-flotante { width: min(360px, 100%); max-height: min(40vh, 420px); }
+.mon--op21 .op20-carril--evento .mon-ficha { position: static; transform: none; width: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none; font-size: 13px; }
+.mon--op21 .op20-carril--evento .mon-ficha header { padding: 8px 10px 4px; }
+.mon--op21 .op20-carril--evento .mon-ficha header .mon-btn { display: none; }
+.mon--op21 .op20-carril--evento .mon-ficha__c { overflow: visible; padding: 0 10px 10px; }
+.mon--op21 .op20-carril--evento .mon-ficha__c > p { margin: 4px 0; }
+.mon--op21 .op20-carril--evento .mon-ficha__c dl { margin: 4px 0; }
+.mon--op21 .op20-carril--evento .mon-ficha__c dl div { padding: 3px 0; }
+.mon--op21 .op20-carril--evento .mon-ficha__tecnica { max-height: 170px; overflow: auto; }
+.mon--op21 .op20-flotante__resumen { max-width: 36ch; }
+.mon--op21 .op20-flotante__resumen { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.mon--op21 .op20-carril--evento .op20-flotante { border-color: #42dcea; background: rgba(13, 15, 18, .98); }
+.mon--op21 .op20-carril--evento .op20-flotante.op21-tono-previo { border-color: #d6b34b; }
+.mon--op21 .op20-carril--evento .op20-flotante.op21-tono-evidencia { border-color: #f18a3c; }
+.mon--op21 .op20-carril--evento .op20-flotante.op21-tono-maximo { border-color: #ef4545; box-shadow: 0 0 22px rgba(239, 69, 69, .22); }
+.mon--op21 .op20-carril--evento .op20-flotante.op21-tono-posterior { border-color: #9aa4ad; }
+.mon--op21 .op20-carril--evento .op20-flotante__cab { background: #111820; }
+.mon--op21 .mon-tl { position: relative; z-index: 30; }
+.mon--op21 .op21-contexto { padding: 7px 10px 0; font-size: 12px; }
+.mon--op21 .op21-evento-relojes { margin: 6px 10px 0; padding: 5px 7px; border-left: 2px solid #42dcea; background: #101820; font-size: 11px; line-height: 1.35; }
+.mon--op21 .op21-contexto summary { cursor: pointer; color: #42dcea; }
+.mon--op21 .op21-contexto p { margin: 5px 0; line-height: 1.35; }
+.mon--op21 .op21-brujula { display: flex; align-items: center; gap: 8px; min-width: 260px; }
+.mon--op21 .op21-brujula svg { width: 42px; height: 42px; flex: 0 0 42px; fill: none; stroke: #d8e4ec; stroke-width: 1.5; }
+.mon--op21 .op21-brujula svg path { fill: #65d9e8; stroke: #65d9e8; transform-origin: 24px 24px; }
+.mon--op21 .op21-brujula svg text { fill: #d8e4ec; stroke: none; text-anchor: middle; font: 7px sans-serif; }
+.mon--op21 .op21-brujula svg .op21-brujula__sd { font-size: 10px; }
+.mon--op21 .op21-brujula span { display: grid; gap: 2px; line-height: 1.15; }
+.mon--op21 .op21-brujula small { color: #aebdc8; max-width: 29ch; }
+.mon--op21 .op21-brujula .mon-btn { margin-left: auto; white-space: nowrap; }
+.mon--op21 .op20-carril--viento .op20-flotante { width: min(400px, calc(100vw - 32px)); }
+.mon--op21 .op20-carril--viento .op20-flotante__resumen { display: block; max-width: none; padding: 4px 8px 8px; overflow: visible; }
+.mon--op21 .mon-top__btns [aria-pressed="true"] { border-color: #42dcea; color: #42dcea; }
+.mon--op21 .op20-demo-fin { position: absolute; right: 16px; bottom: 6px; z-index: 40; padding: 5px 8px; background: #102019; border-radius: 4px; }
+@media (max-width: 850px) {
+  .mon--op21 .op20-carril--evento { inset: 8px; }
+  .mon--op21 .op20-carril--evento .op20-flotante { width: min(330px, 92vw); max-height: min(38vh, 320px); }
+}
